@@ -1,0 +1,167 @@
+class_name StageConfig
+extends RefCounted
+
+var id: String
+var title: String
+var bpm: float
+var menu_bpm: float
+var beats_per_bar: int
+var offset_ms: float
+var events: Array[Dictionary] = []
+var windows: Array[float] = Judgment.DEFAULT_WINDOWS.duplicate()
+var theme: ThemeConfig
+var characters: Array[CharacterConfig] = []
+var music: AudioStream
+var menu: AudioStream
+var sounds: Dictionary = {}
+var lookahead_ms: float = 85.0
+var calibration_bpm: float = 120.0
+var calibration_taps: int = 10
+var prompt_lead_beats: float = 0.65
+var count_in: int = 0
+
+static func number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
+static func validate(data: Variant) -> String:
+	if not data is Dictionary:
+		return "Expected a JSON object"
+	for key: String in ["id", "title", "audio_path", "theme_path"]:
+		if not data.get(key) is String or data[key].is_empty():
+			return "Expected nonempty string for " + key
+	for key: String in ["bpm", "beats_per_bar", "offset_ms"]:
+		if not number(data.get(key)):
+			return "Expected numeric " + key
+	if data.bpm < 1 or data.bpm > 1000 or data.beats_per_bar < 1 or data.beats_per_bar != floorf(data.beats_per_bar):
+		return "Invalid tempo or meter"
+	if not data.get("sfx") is Dictionary or not data.get("events") is Array:
+		return "Expected sfx dictionary and events array"
+	var limits: Variant = data.get("windows_ms", Judgment.DEFAULT_WINDOWS)
+	if not limits is Array or limits.size() != 3:
+		return "Expected three windows_ms"
+	var previous: float = 0.0
+	for value: Variant in limits:
+		if not number(value) or value <= previous:
+			return "Windows must be positive and increasing"
+		previous = value
+	var last: float = -1.0
+	var hits: int = 0
+	var count: int = 0
+	var intro: bool = true
+	for event: Variant in data.events:
+		if not event is Dictionary or not number(event.get("beat")) or event.beat < 0 or event.beat < last:
+			return "Expected nonnegative events sorted by beat"
+		if event.get("type") not in ["cue", "hit", "count"]:
+			return "Unknown event type"
+		for key: String in ["window_scale", "pitch"]:
+			if not number(event.get(key, 1.0)) or event.get(key, 1.0) <= 0:
+				return "Invalid " + key
+		if event.has("big") and not event.big is bool:
+			return "Expected boolean big"
+		if event.type == "count":
+			if not intro or event.beat != count:
+				return "Count-in must use consecutive beats starting at zero"
+			count += 1
+		else:
+			intro = false
+		if event.type == "hit":
+			hits += 1
+		last = event.beat
+	for key: String in ["menu_bpm", "lookahead_ms", "prompt_lead_beats", "calibration_bpm", "calibration_taps"]:
+		if not number(data.get(key, 1)) or data.get(key, 1) <= 0:
+			return "Invalid " + key
+	return "" if hits > 0 else "No hits found"
+
+static func read_map(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var parser: JSON = JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path)) != OK:
+		return null
+	return parser.data
+
+static func asset(path: Variant) -> Resource:
+	if path is String and path.begins_with("res://") and ResourceLoader.exists(path):
+		# Avoid a loader error when an optional external texture has been deleted.
+		for dep: String in ResourceLoader.get_dependencies(path):
+			var file: String = dep.get_slice("::", dep.get_slice_count("::") - 1)
+			if file.begins_with("res://") and not ResourceLoader.exists(file):
+				push_warning("Missing dependency %s in %s, using fallback" % [file, path])
+				return null
+		return load(path)
+	push_warning("Unavailable asset %s, using fallback" % str(path))
+	return null
+
+static func open(path: String) -> StageConfig:
+	var data: Variant = read_map(path)
+	var problem: String = validate(data)
+	if problem != "":
+		push_warning(path + " — " + problem + ". Using bundled chart.")
+		data = read_map("res://beatmaps/stage_01.json")
+		if validate(data) != "":
+			data = {"id":"practice", "title":"Mochi Mambo!", "bpm":120, "beats_per_bar":4,
+				"audio_path":"res://assets/audio/music/stage_01.wav", "offset_ms":0, "sfx":{},
+				"theme_path":"res://resources/themes/default_theme.tres","events":[]}
+			for beat: int in range(4, 100, 4):
+				data.events.append({"type":"cue","beat":beat})
+				data.events.append({"type":"hit","beat":beat+2})
+	var stage: StageConfig = StageConfig.new()
+	stage.id = data.id
+	stage.title = data.title
+	stage.bpm = data.bpm
+	stage.menu_bpm = data.get("menu_bpm", stage.bpm)
+	stage.offset_ms = data.offset_ms
+	stage.beats_per_bar = int(data.beats_per_bar)
+	stage.events.assign(data.events)
+	for e: Dictionary in stage.events:
+		if e.type == "count":
+			stage.count_in += 1
+	if data.has("windows_ms"):
+		stage.windows.assign(data.windows_ms)
+	stage.prompt_lead_beats = data.get("prompt_lead_beats", 0.65)
+	stage.lookahead_ms = data.get("lookahead_ms", 85.0)
+	stage.calibration_bpm = data.get("calibration_bpm", 120.0)
+	stage.calibration_taps = clampi(int(data.get("calibration_taps", 10)), 8, 12)
+	stage.theme = asset(data.theme_path) as ThemeConfig
+	if not stage.theme:
+		stage.theme = ThemeConfig.new()
+	var paths: Variant = data.get("characters")
+	for i: int in 2:
+		var who: String = ["Kinako","Momo"][i]
+		var file: Variant = paths[i] if paths is Array and paths.size() > i else "res://resources/characters/" + who + ".tres"
+		var config: CharacterConfig = asset(file) as CharacterConfig
+		if not config:
+			config = CharacterConfig.new()
+			config.display_name = who
+		config = config.duplicate() as CharacterConfig
+		config.load_sprites()
+		stage.characters.append(config)
+	for key: String in ["cue","perfect","good","early","late","miss","metronome","cheer"]:
+		var default_file: String = "res://assets/audio/sfx/" + key + ".wav"
+		var audio: AudioStream = asset(data.sfx.get(key, default_file)) as AudioStream
+		if not audio and ResourceLoader.exists(default_file):
+			audio = load(default_file) as AudioStream
+		if audio is AudioStreamWAV:
+			# Godot may auto-compress newly dropped files. Decode the original PCM
+			# for lookahead and resizing when running from the source project.
+			if audio.format != AudioStreamWAV.FORMAT_16_BITS and FileAccess.file_exists(audio.resource_path):
+				audio = AudioStreamWAV.load_from_file(audio.resource_path)
+			if audio:
+				audio.loop_mode = AudioStreamWAV.LOOP_DISABLED
+		stage.sounds[key] = audio
+	stage.music = asset(data.audio_path) as AudioStream
+	if not stage.music or stage.music.get_length() <= 0:
+		stage.music = silence(minf(600, (stage.events.back().beat + 4.0) * 60.0 / stage.bpm))
+	stage.menu = asset(data.get("menu_path","res://assets/audio/music/menu.wav")) as AudioStream
+	if not stage.menu or stage.menu.get_length() <= 0:
+		stage.menu = stage.music
+	return stage
+
+static func silence(seconds: float) -> AudioStreamWAV:
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.mix_rate = 8000
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	var buffer: PackedByteArray = PackedByteArray()
+	buffer.resize(2 * ceili(seconds * wav.mix_rate))
+	wav.data = buffer
+	return wav

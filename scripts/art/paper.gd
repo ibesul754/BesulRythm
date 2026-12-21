@@ -1,0 +1,74 @@
+class_name Paper
+extends Node2D
+
+var t: ThemeConfig
+var f: Font
+var ink: Color
+var white: Color
+var _stack: Array[Transform2D] = [Transform2D.IDENTITY]
+
+func palette(theme: ThemeConfig) -> void:
+	t = theme
+	f = t.font if t.font else ThemeDB.fallback_font
+	ink = t.ink
+	white = t.paper
+
+func move(x: float, y: float, angle: float = 0, sx: float = 1, sy: float = 1) -> void:
+	var local: Transform2D = Transform2D(angle, Vector2(sx,sy), 0, Vector2(x,y))
+	_stack.append(_stack.back() * local)
+	draw_set_transform_matrix(_stack.back())
+
+func back() -> void:
+	_stack.pop_back()
+	draw_set_transform_matrix(_stack.back())
+
+func poly(points: PackedVector2Array, color: Color, edge: float = 0) -> void:
+	draw_colored_polygon(points, color)
+	if edge > 0:
+		var path: PackedVector2Array = points.duplicate()
+		path.append(path[0])
+		draw_polyline(path, ink, edge, true)
+
+func oval(x: float, y: float, rx: float, ry: float, color: Color, edge: float = 0) -> void:
+	move(x,y,0,1,ry/rx)
+	draw_circle(Vector2.ZERO,rx,color,true,-1,true)
+	if edge > 0:
+		draw_circle(Vector2.ZERO,rx,ink,false,edge,true)
+	back()
+
+func stroke(a: Vector2, b: Vector2, w: float, color: Color) -> void:
+	draw_line(a,b,color,w,true)
+	draw_circle(a,w*.5,color,true,-1,true)
+	draw_circle(b,w*.5,color,true,-1,true)
+
+func arc(x: float,y: float,r: float,start: float,stop: float,c: Color,w: float) -> void:
+	draw_arc(Vector2(x,y),r,start,stop,28,c,w,true)
+
+func box(x: float, y: float, w: float, h: float, r: float, color: Color, edge: int = 0) -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.set_corner_radius_all(roundi(r))
+	style.set_border_width_all(edge)
+	style.border_color = ink
+	style.bg_color = color
+	style.corner_detail = 12
+	draw_style_box(style, Rect2(x-w/2,y-h/2,w,h))
+
+func label(s: String, x: float, y: float, size: int, c: Color, outline: int = 0,
+		border: Color = Color.TRANSPARENT) -> void:
+	var p: Vector2 = Vector2(-f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2+x,
+			y+(f.get_ascent(size)-f.get_descent(size))/2).round()
+	if outline > 0:
+		draw_string_outline(f,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,outline,ink if border.a==0 else border)
+	draw_string(f,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c)
+
+func image(tex: Texture2D,x: float,y: float,w: float,h: float) -> void:
+	draw_texture_rect(tex,Rect2(x-w/2,y-h/2,w,h),false)
+
+func star(x: float, y: float, r: float, color: Color, turn: float = 0.0) -> void:
+	move(x,y,turn,r,r)
+	if t.sparkle:
+		image(t.sparkle,0,0,2,2)
+	else:
+		poly([Vector2(0,-1.3),Vector2(.28,-.28),Vector2(1,0),Vector2(.28,.28),
+			Vector2(0,1.3),Vector2(-.28,.28),Vector2(-1,0),Vector2(-.28,-.28)],color)
+	back()
