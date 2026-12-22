@@ -20,7 +20,7 @@ func run() -> void:
 		var raw: Dictionary = StageConfig.read_map(paths[i])
 		expect(StageConfig.validate(raw)=="","valid "+paths[i])
 		expect(raw.id=="stage_%02d"%(i+1),"unique stage id")
-		expect(raw.bpm==[120,88,112,128,142,150,156,138,162,118,152,92][i],"intended tempo")
+		expect(raw.bpm==[120,88,112,128,142,150,156,138,162,118,152,91.998496][i],"intended tempo")
 		for key: String in ["scene_path","theme_path","audio_path","menu_path"]:
 			var file: String = raw.get(key,"res://assets/audio/music/menu.wav") if key=="menu_path" else raw[key]
 			expect(ResourceLoader.exists(file),file)
@@ -54,7 +54,7 @@ func run() -> void:
 				result = judge.release(note.time) if e.type=="hold_end" else judge.tap(note.time)
 			else:
 				var target: Vector2 = ArcadeChart.point(e) if stage.mode=="flow" else Vector2.ZERO
-				result = judge.strike(note.time,int(e.type=="right"),target)
+				result = judge.release(note.time) if e.type=="hold_end" else judge.strike(note.time,int(e.type=="right"),target)
 				if e.type in ["chord","twin"]:
 					expect(result.is_empty(),"first chord hand")
 					result = judge.strike(note.time,1,target)

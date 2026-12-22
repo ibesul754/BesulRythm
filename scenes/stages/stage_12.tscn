@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://scripts/stages/vault.gd" id="1"]
 
-[node name="Mint" type="Node2D"]
+[node name="Heist" type="Node2D"]
 script = ExtResource("1")

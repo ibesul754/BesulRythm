@@ -8,6 +8,12 @@ var history: Array[Dictionary] = []
 var combo: int = 0
 var best: int = 0
 var points: float = 0.0
+var fever_threshold: int = 0
+var clean_chain: int = 0
+var haul: int = 0
+var fever: bool:
+	get:
+		return fever_threshold>0 and clean_chain>=fever_threshold
 var strays: int = 0
 var held: Dictionary = {}
 var sync_ms: float = 40.0
@@ -37,9 +43,10 @@ static func expand(events: Array[Dictionary]) -> Array[Dictionary]:
 		var total: int = 2 if kind == "double" else (int(event.get("count",3)) if kind=="burst" else 1)
 		for i: int in total:
 			var step: Dictionary = event.duplicate()
-			if kind in ["single","double","burst"]:
+			if kind in ["tap","single","double","burst"]:
 				step.type = "hit"
 				step.gesture = kind
+				step.part = i
 				step.beat += i*float(event.get("spacing",.5))
 				step.big = event.get("big",false) and i==total-1
 			elif kind == "call":
@@ -65,6 +72,8 @@ func setup(events: Array[Dictionary], bpm: float, limits: Array[float]) -> void:
 	best = 0
 	strays = 0
 	points = 0
+	clean_chain = 0
+	haul = 0
 	var start_note: Dictionary = {}
 	for event: Dictionary in expand(events):
 		if event.type=="hazard":
@@ -100,6 +109,7 @@ func tap(time: float) -> Dictionary:
 			nearest = note
 	if nearest.is_empty():
 		combo = 0
+		clean_chain = 0
 		strays += 1
 		return {"grade": "miss", "stray": true}
 	if nearest.has("release"):
@@ -129,7 +139,11 @@ func _record(note: Dictionary, result: String, delta_ms: float) -> Dictionary:
 	note.done = true
 	combo = 0 if result in ["miss","half"] else combo + 1
 	best = maxi(best, combo)
-	points += float({"perfect": 1.0, "good": 0.75, "early": 0.4, "late": 0.4, "miss": 0.0, "half": 0.5}[result])
+	var credit: float = float({"perfect": 1.0, "good": 0.75, "early": 0.4, "late": 0.4, "miss": 0.0, "half": 0.5}[result])
+	points += credit
+	clean_chain = clean_chain+1 if result in ["perfect","good"] else 0
+	if fever_threshold>0:
+		haul += roundi(credit*100)*(2 if fever else 1)
 	var entry: Dictionary = {"grade": result, "delta_ms": delta_ms, "event": note.event}
 	history.append(entry)
 	return entry
@@ -154,9 +168,13 @@ func _timeout_chord(note: Dictionary) -> Dictionary:
 	late_hand = note
 	return _record(note,"half",note.error)
 
-func strike(time: float, hand: int, aim: Vector2, touch: bool = false) -> Dictionary:
+func strike(time: float, hand: int, aim: Vector2, touch: bool = false, pad: String = "") -> Dictionary:
 	# Keyboard twins share the cursor. Two fingers must occupy opposite seals.
+	if not held.is_empty():
+		return {}
 	if not pending.is_empty():
+		if hand<0 or pad=="hold":
+			return {}
 		var spread: float = (time-pending.first)*1000.0
 		if spread > sync_ms+.000001:
 			return _timeout_chord(pending)
@@ -177,7 +195,7 @@ func strike(time: float, hand: int, aim: Vector2, touch: bool = false) -> Dictio
 	var nearest: Dictionary = {}
 	var delta_ms: float = INF
 	for note: Dictionary in notes:
-		if note.done:
+		if note.done or note.event.type=="hold_end":
 			continue
 		var d: float = (time-note.time)*1000
 		if absf(d)>=absf(delta_ms) or grade(d,note.scale)=="miss":
@@ -195,9 +213,18 @@ func strike(time: float, hand: int, aim: Vector2, touch: bool = false) -> Dictio
 			return {}
 	if nearest.is_empty():
 		combo = 0
+		clean_chain = 0
 		strays += 1
 		return {"grade":"miss","stray":true}
 	var event: Dictionary = nearest.event
+	if event.type=="chord" and (hand<0 or pad=="hold"):
+		return _record(nearest,"miss",delta_ms)
+	if pad!="" and event.type!="chord":
+		var expected: String = "hold" if event.type=="hold_start" else event.get("gesture","tap")
+		if pad!=expected:
+			return _record(nearest,"miss",delta_ms)
+	if nearest.has("release"):
+		held = nearest.release
 	if event.type in ["chord","twin"]:
 		pending = nearest
 		pending.first = time

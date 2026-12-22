@@ -144,8 +144,8 @@ func integration() -> void:
 			if e.type not in ["chord","twin"]:
 				continue
 			clock._set_time(note.time)
-			var a: Vector2 = ArcadeChart.point(e) if i==10 else Vector2(300,315)
-			var b: Vector2 = ArcadeChart.point(e,true) if i==10 else Vector2(815,315)
+			var a: Vector2 = ArcadeChart.point(e) if i==10 else (HeistControls.CENTERS[0] if i==11 else Vector2(300,315))
+			var b: Vector2 = ArcadeChart.point(e,true) if i==10 else (HeistControls.CENTERS[2] if i==11 else Vector2(815,315))
 			touch(3,a,true)
 			clock._set_time(note.time+.037)
 			touch(8,b,true)
@@ -165,8 +165,8 @@ func integration() -> void:
 	expect(game.touch_axis==Vector2.ZERO,"touch release")
 	launch(11)
 	expect(clock.player.stream is AudioStreamMP3 and absf(clock.player.stream.get_length()-109.546667)<.001,"gapless MP3 duration")
-	expect(is_equal_approx(clock.stage_offset_sec,-.06),"MP3 downbeat")
-	expect(game.judge.notes.size()==277,"complete custom map")
+	expect(is_equal_approx(clock.stage_offset_sec,-.38551),"MP3 downbeat")
+	expect(game.judge.notes.size()==232,"complete custom map")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.prefs.path))
 
 func run() -> void:

@@ -174,7 +174,7 @@ func _finish() -> void:
 	_set_time(_length + global_offset_sec + stage_offset_sec)
 	song_finished.emit()
 
-func sound(stream: AudioStream, pitch: float = 1.0, target_sec: float = -INF) -> void:
+func sound(stream: AudioStream, pitch: float = 1.0, target_sec: float = -INF, trim_db: float = 0.0) -> void:
 	if not stream:
 		return
 	var voice: AudioStreamPlayer = _sounds[_slot]
@@ -195,7 +195,7 @@ func sound(stream: AudioStream, pitch: float = 1.0, target_sec: float = -INF) ->
 	else:
 		voice.stream = stream
 	voice.pitch_scale = pitch
-	voice.volume_db = effects_gain
+	voice.volume_db = effects_gain+trim_db
 	voice.play()
 
 func _exit_tree() -> void:

@@ -123,6 +123,9 @@ var last_event: Dictionary = {}
 
 func bind(run: Judgment) -> void:
 	judge = run
+	if config.mode=="vault":
+		pads = HeistControls.new()
+		judge.fever_threshold = int(config.options.get("fever_combo",12))
 	if config.mode=="arena":
 		arena = ArenaState.new()
 		arena.setup(config,judge)
@@ -140,3 +143,5 @@ func override_actor(index: int,state: String,at: Vector2,size: Vector2) -> bool:
 	var extent: Vector2 = size*who.sprite_scale
 	draw_texture_rect(art,Rect2(at+who.anchor_offset-extent*.5,extent),false,who.tint)
 	return true
+
+var pads: HeistControls

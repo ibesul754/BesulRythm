@@ -377,7 +377,6 @@ for file, sounds in {
     'laser_charge':[('siren',66,.32)], 'laser_zap':[('zap',68,.47)],
     'dash':[('swish',48,.51)],'graze':[('glass',88,.29),('glass',95,.24)],
     'ink_pop':[('wood',77,.55),('glass',89,.23)], 'slider_hum':[('flute',72,.18),('flute',79,.13)],
-    'coin':[('glass',92,.43),('bars',80,.41)],'tumbler':[('wood',65,.4),('slap',53,.34)]
 }.items():
     span = .75 if file=='slider_hum' else (.22 if file=='dash' else .46)
     data = [0.]*round(span*RATE)
@@ -385,3 +384,6 @@ for file, sounds in {
         for i,sample in enumerate(instrument(patch,n,span)):
             data[i] += v*sample
     write('sfx/'+file,data)
+
+# Separate entry point for editing the custom stage without rendering the other songs.
+import generate_heist_foley

@@ -60,7 +60,11 @@ func draw_buttons(skin: String="echo") -> void:
 		var w: float = item.size.x
 		var down: bool = pressed == i
 		move(item.center.x,item.center.y+(4 if down else 0),0,item.zoom,item.zoom)
-		var square: bool = skin in ["arena","flow","vault"]
+		if skin=="vault":
+			_heist_button(item,selected==i)
+			back()
+			continue
+		var square: bool = skin in ["arena","flow"]
 		var radius: float = 1 if square else h
 		if selected == i:
 			box(0,2,w+13,h+14,radius,t.accent if square else white)
@@ -70,8 +74,6 @@ func draw_buttons(skin: String="echo") -> void:
 			continue
 		box(0,2 if down else 6,w,h,radius,ink)
 		box(0,0,w,h,radius,item.color,4 if square else 5)
-		if skin=="vault":
-			draw_rect(Rect2(-w*.5+6,-h*.5+6,w-12,h-12),ink,false,1)
 		if skin=="flow":
 			draw_line(Vector2(-w/2-2,h/2),Vector2(w/2+7,h/2-2),t.primary,4,true)
 		var fill: Color = white if item.color == t.primary or (square and item.color.get_luminance()<.3) else ink
@@ -104,3 +106,24 @@ func _icon(kind: String, c: Color) -> void:
 			stroke(Vector2(-8,0),Vector2(8,0),4,c)
 			if kind=="plus":
 				stroke(Vector2(0,-8),Vector2(0,8),4,c)
+
+func _heist_button(item: Choice,focus: bool) -> void:
+	var w: float = item.size.x
+	var h: float = item.size.y
+	if t.buttons.get(item.id):
+		image(t.buttons[item.id],0,0,w,h)
+		return
+	move(0,0,-.09)
+	move(5,6)
+	HeistPrint.strip(self,w+7,h+7,ink)
+	back()
+	HeistPrint.strip(self,w+6,h+6,white)
+	HeistPrint.strip(self,w,h,ink)
+	var fill: Color = t.primary if focus or item.color==t.primary else white
+	HeistPrint.strip(self,w-9,h-9,fill)
+	var fg: Color = ink if fill==white else white
+	if item.icon=="pause":
+		_icon("pause",fg)
+	else:
+		label(item.caption.to_upper(),0,-3,item.font_size,fg)
+	back()

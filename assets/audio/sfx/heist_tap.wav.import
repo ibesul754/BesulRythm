@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://7dn57mrhydy4"
-path="res://.godot/imported/tumbler.wav-407dcf33577a407a9bc9dd893762babc.sample"
+uid="uid://dcfeoxgsqtx4t"
+path="res://.godot/imported/heist_tap.wav-b7417f797e5c528f107d6bbd413cdeb1.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/tumbler.wav"
-dest_files=["res://.godot/imported/tumbler.wav-407dcf33577a407a9bc9dd893762babc.sample"]
+source_file="res://assets/audio/sfx/heist_tap.wav"
+dest_files=["res://.godot/imported/heist_tap.wav-b7417f797e5c528f107d6bbd413cdeb1.sample"]
 
 [params]
 

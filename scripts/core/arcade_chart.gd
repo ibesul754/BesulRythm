@@ -18,7 +18,13 @@ static func valid_event(e: Dictionary, mode: String) -> bool:
 	if e.get("type")=="count":
 		return true
 	match mode:
-		"drums","vault":
+		"vault":
+			match e.get("type"):
+				"tap","chord": return true
+				"hold": return number(e.get("duration")) and e.duration>0
+				"double": return number(e.get("spacing",.5)) and e.get("spacing",.5)>0
+			return false
+		"drums":
 			return e.get("type") in ["left","right","chord"] or (e.get("type")=="call" and e.get("hand") in ["left","right","chord"])
 		"flow":
 			if e.get("type")=="slider":
@@ -54,6 +60,19 @@ static func validate(data: Dictionary) -> String:
 		return "Unknown mode"
 	if data.mode in ["flow","vault"] and not data.has("approach"):
 		return "Missing approach"
+	if data.mode=="vault":
+		var threshold: Variant = data.get("fever_combo",12)
+		if not number(threshold) or threshold<1 or floorf(threshold)!=threshold:
+			return "Invalid fever threshold"
+		if not number(data.get("sfx_db",-7)) or data.get("sfx_db",-7)>0:
+			return "Invalid effects trim"
+		if not data.get("kick_beats",[]) is Array:
+			return "Invalid kick list"
+		var last_kick: float = -1
+		for kick: Variant in data.get("kick_beats",[]):
+			if not number(kick) or kick<0 or kick<=last_kick:
+				return "Invalid kick"
+			last_kick = kick
 	if data.mode=="arena":
 		for key: String in ["shield","speed","cooldown","dash_beats"]:
 			if not data.has(key):
@@ -83,7 +102,11 @@ static func validate(data: Dictionary) -> String:
 		if e.type not in ["call","count"]:
 			if data.mode!="arena" and last<=busy:
 				return "Overlapping input"
-			busy = last + (e.duration if e.type=="slider" else 0.0)
+			busy = last
+			if e.type in ["slider","hold"]:
+				busy += e.duration
+			elif e.type=="double":
+				busy += e.get("spacing",.5)
 			playable += 1
 	return "" if playable else "No playable events"
 

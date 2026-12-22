@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Penny"
-sprite_folder = "res://assets/sprites/Penny"
-rig = "penny"
+display_name = "Ace"
+sprite_folder = "res://assets/sprites/Ace"
+rig = "ace"

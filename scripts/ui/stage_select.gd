@@ -137,7 +137,9 @@ func _record(item: StageConfig) -> String:
 
 func _sleeve(i: int,item: StageConfig) -> void:
 	var theme: ThemeConfig = item.theme
-	var vault: bool = item.mode=="vault"
+	if item.mode=="vault":
+		HeistPrint.sleeve(self,item,focus==i,sway,pulse,_record(item))
+		return
 	if focus==i:
 		box(0,4,295,261,33,t.primary)
 	box(0,7,280,244,30,ink)
@@ -147,11 +149,6 @@ func _sleeve(i: int,item: StageConfig) -> void:
 		arc(0,-41,r,0,TAU,Color(white,.29),2)
 	if item.characters[0].portrait:
 		image(item.characters[0].portrait,0,-41,121,121)
-	elif vault:
-		for j: int in 30:
-			var d: Vector2 = Vector2.from_angle(beat*.25+j*TAU/30)
-			draw_line(Vector2(0,-42)+d*43,Vector2(0,-42)+d*62,theme.accent,3)
-		star(0,-44,27,theme.accent)
 	elif item.mode=="drums":
 		oval(0,-40,51,56,t.primary,5)
 		oval(0,-40,39,44,white,5)
@@ -159,14 +156,11 @@ func _sleeve(i: int,item: StageConfig) -> void:
 			line_art(Vector2(44*d,-91),Vector2(-29*d,-3),11,t.wood)
 	else:
 		portrait(item,0,-33,.54+.02*pulse,.08*sway)
-	if vault:
-		box(0,11,194,30,4,theme.accent,3)
-		label("CUSTOM TRACK",0,10,20,ink)
 	box(-96,-87,58,39,19,white,4)
 	label("%02d"%(ids[i]+1),-96,-89,24,ink)
 	label(item.title,0,43,28,ink,9,white)
 	box(0,88,251,41,19,white,4)
-	label(item.mood if not vault else "Hard",-64,86,17,ink)
+	label(item.mood,-64,86,17,ink)
 	label(_record(item),64,86,15,t.leaf)
 	label("BPM",99,-66,14,white,4)
 	label(str(int(item.bpm)),99,-89,22,white,6)

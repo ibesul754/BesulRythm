@@ -1,32 +1,38 @@
-# The Midnight Mint
+# HEIST GROOVE! • Price
 
-The MP3's tags identify **Price** by Shoji Meguro. The walking bass, bright offbeat attacks and two distinct peaks suggested a safecracking duet. The rhythm reference was **Persona 5: Dancing in Starlight**, especially the way a player can read simultaneous accents in peripheral vision. The original scene uses engraved banknote curves, a six-leaf vault shutter and two top-hatted magpies, Penny and Farthing. Their two arcs carry coins toward the side locks. Stars mark simultaneous strikes.
+The source MP3 is credited to Shoji Meguro. The public chart uses the original decoded recording with no time stretching or re-encoding.
 
-## Playback clock
+## Timing
 
-- File duration from FFprobe is 109.583673 seconds. The gapless decode contains 4,831,008 stereo frames at 44,100 Hz, or 109.546666667 seconds. Godot plays the MP3 directly. The extra container time is not part of the beat grid.
-- The quarter-note pulse is 92.00 BPM in 4/4. Each beat lasts 0.652173913 seconds. Beat zero is 0.060 seconds into the decoded stream, so the chart uses `offset_ms = -60`. The first audible pickup near 0.386 seconds is half a beat later.
-- The score uses 40 bars and a final strike. 117 left, 113 right and 47 simultaneous targets make 277 judgments. The first response is at 1.371 seconds. The last chord at 104.405 seconds opens the vault for the decay. There are no taps over the silent end.
-- Each phrase was written on a sixteenth-note grid with space for pickups and rests. Nearby detected attacks were used only within 22 ms of a written slot. Decimal beats preserve those small shifts. The quiet section opens out into single beats before the runs resume.
+The first percussive attack crosses a mono absolute amplitude of 0.01 at 0.385510 s. Godot's independent left-channel decode crosses it at 0.385601 s. This is a pickup, half a beat after an implied silent count at 0.059418 s. The chart starts its clock at the audible attack with `offset_ms = -385.51`. Its first scored tap is at 1.75 beats, about 1.527 s into the file. A bar accent after the pickup lies at a half-integer chart beat.
 
-## Measurements
+A spectral-flux autocorrelation peak near 652 ms and a bar repeat near 2.609 s indicate 92 BPM in 4/4. A weighted scan of sixteenth positions at 0.01 BPM resolution independently selects 92.00. A least-squares fit of eight recurring drum attacks spanning beats 32–160 estimates **91.998496 BPM** for this decode. The chart uses that fitted value. The difference from 92 BPM is less than two milliseconds over the song. The playable changes come mainly from recharting the phrases and removing the old per-note timing shifts.
 
-The offline audit decodes a mono copy at 16 kHz. It computes positive log spectral flux over 64 ms Hann windows every 5 ms, detects peaks at least 85 ms apart and adds 9 ms to account for the window's early response. It tests sixteenth-note alignment for quarter-note tempos from 80.00 to 169.99 BPM in 0.01 BPM steps. The strongest weighted phase concentration was 0.9338 at 92.00 BPM. The 531 peaks are sound transients, including subdivisions that the player need not hit.
+There are 203 gestures with 232 judgments. Each of the 20 double pairs has two strikes and each of the nine holds has a press and release. The 14 slams need both hands within 40 ms. Every endpoint lands on the measured sixteenth grid. The last slam is at 104.409 s. The remaining tail is unscored.
 
-The table gives seconds from the decoded start and mean RMS levels in dBFS. The loudest complete one-second interval was 58–59 seconds at −7.508 dBFS. The chart's `energy` values are art direction controls, separate from measured loudness.
+## Arrangement
+
+The first audible attack already has bass energy. Bass Line marks the first full groove change. Laser Grid brings brighter high percussion, The Pick pulls back and Break In starts the big chorus. The loudest whole second, 58–59 s at −7.508 dBFS, is in Red Alert. Lay Low is the quieter bridge. Getaway and Last Job build to the final hit.
+
+Measurements use mono RMS levels in dBFS. Peaks are detected attacks and notes count gesture starts. Chapter names and the visual energy values in the JSON are design choices.
 
 ```text
+Container 109.583673 s | Decoded 109.546666667 s | 44100 Hz
+First attack 0.385510 s | 8 markers | fitted tempo 91.998496 BPM
+531 peaks | 92.00 BPM | sixteenth concentration 0.9338
+232 endpoints on the measured sixteenth grid
+Loudest full second 58 s at -7.508 dBFS
 Chapter             Start       End     dBFS   Peaks   Notes  Chords
-Casing              0.060    10.495  -10.295     54      20       1
-Picklocks          10.495    20.930   -9.437     53      26       3
-The tell           20.930    31.364   -9.447     56      26       3
-Tumblers           31.364    41.799   -9.696     53      30       6
-Alarm              41.799    52.234   -8.407     52      32       6
-Lockdown           52.234    62.669   -8.101     43      35       9
-In the vents       62.669    83.538   -9.872    106      46       6
-Second key         83.538    93.973   -9.272     57      30       7
-Break in           93.973   104.408   -8.929     55      32       6
-Payday            104.408   109.547  -16.994      2       0       0
+COLD OPEN           0.386    10.494  -10.158     53      14       0
+BASS LINE          10.494    20.929   -9.437     53      20       1
+LASER GRID         20.929    31.364   -9.447     56      22       1
+THE PICK           31.364    41.799   -9.696     53      20       1
+BREAK IN           41.799    52.234   -8.407     52      22       2
+RED ALERT          52.234    62.669   -8.101     43      22       2
+LAY LOW            62.669    83.539   -9.872    106      34       2
+GETAWAY            83.539    93.974   -9.272     57      22       2
+LAST JOB           93.974   104.409   -8.928     55      26       2
+CLEAN EXIT        104.409   109.547  -17.007      2       1       1
 ```
 
-To repeat the measurements, run `python3 tools/analyze_custom_track.py` with FFmpeg, FFprobe, NumPy and SciPy available. This optional audit reads the MP3 and JSON without modifying either. The WAV generator uses only Python's standard library.
+Run `python3 tools/analyze_custom_track.py` with FFmpeg, FFprobe, NumPy and SciPy to repeat the audit. The foley generator uses only Python's standard library. The six effects are filtered noise bursts with a further −7 dB trim in the game. The SFX switch affects this stage alone.

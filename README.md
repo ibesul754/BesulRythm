@@ -25,9 +25,9 @@ In the first six stages let the plain cue dots pass. Answer two beats later when
 | 05 Skyline Courier! | 142 | Catch singles, pairs and triple deliveries |
 | 06 Encore Express! | 150 | Conduct a swing remix of taps, holds and bursts |
 | 07 Twin-Drum Citadel! | 156 | Listen to hollow notes, play the filled ones and strike gold with both hands |
-| 12 The Midnight Mint | 92 | Follow the two vault tracks and catch the coins as they reach the side locks |
+| 12 HEIST GROOVE! | 92 | Hit stars, charge ribbons, flip chevrons and slam the vault |
 
-For **07 and 12**, play left with **Z / A / ←** and right with **X / D / →**. Strike both within 40 ms for chords. Touch either half or use two fingers together. A mouse can play a single lane by position. Use two keys or touch for slams.
+For **07**, play left with **Z / A / ←** and right with **X / D / →**. Strike both within 40 ms for chords. Touch either half or use two fingers together. A mouse can play a single lane by position. Use two keys or touch for slams.
 
 ### 2 · Dodge & Pulse
 
@@ -53,9 +53,11 @@ Aim with the mouse. Tap **Z / X**, click or touch as the outer ring closes. Hold
 
 ## Custom track
 
-![The Midnight Mint](docs/mint.png)
+![Heist Groove](docs/heist.png)
 
-The **Custom Track** emblem is on the last card of the first tab. Penny and Farthing guard an engraved combination lock. Coins descend along both arcs. Hit orange on the left, pale green on the right, and twin gold stars together. The vault opens on the final accent.
+**HEIST GROOVE!** is the last card of the first tab. Watch the stationary frame at the left. Press **Z**, **X**, either horizontal arrow or **Space** on a star. Hold the same key from the lightning bolt to the release arrow. Hit each linked chevron separately. Strike **Z + X** or **Left + Right** together on a slam.
+
+On screen, use **TAP**, keep **HOLD** down through the ribbon, or hit **DOUBLE** twice in rhythm. For a slam, touch **TAP + DOUBLE** together or press both mouse buttons over TAP. Twelve consecutive STEAL! or SLICK! ratings turn on double scoring. Toggle the quiet foley with **M** or the SFX button.
 
 See the [music analysis](docs/TRACK.md) and [customization and testing guide](CUSTOMIZING.md). The uploaded track belongs to its respective rights holders. Check your distribution rights before sharing builds containing it.
 

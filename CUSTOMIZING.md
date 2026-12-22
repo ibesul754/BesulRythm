@@ -19,7 +19,7 @@ The twelve paths in `project.godot` under `[parade]` set poster order. To change
 | 09 | Monolith Zero! | 162 | stage_09_monolith.wav | monolith.tres | Monolith.tres, Delta.tres | laser_charge, laser_zap, dash, graze |
 | 10 | Brushstroke Waltz! | 118 | stage_10_waltz.wav | waltz.tres | Koi.tres, Reed.tres | ink_pop, slider_hum, graze |
 | 11 | Ink Circle Rush! | 152 | stage_11_inkrush.wav | inkrush.tres | Crane.tres, Reed.tres | ink_pop, slider_hum, graze |
-| 12 | The Midnight Mint | 92 | custom_track.mp3 | mint.tres | Penny.tres, Farthing.tres | tumbler, coin, slam |
+| 12 | HEIST GROOVE! | 92 | custom_track.mp3 | heist.tres | Rook.tres, Ace.tres | heist_tap, heist_hold_tick, heist_release, heist_double, heist_slam, heist_miss |
 
 Each chart supplies its own `title`, `mood`, `hint`, `scene_path`, `theme_path`, `characters`, `audio_path`, `sfx` and events. Keep each `id` unique. Change it when replacing a chart if you want a fresh record. The lobby uses `resources/themes/parade.tres` and the first chart's `menu_path` and `menu_bpm`. The supplied loop is `assets/audio/music/menu.wav`.
 
@@ -77,7 +77,7 @@ Time is measured in beats from zero. List events in beat order. Each plain call 
 
 The hub groups slots by the chart's `mode`. Slots 01–06 use `echo`, 07 uses `drums` and 12 uses `vault` on the first tab. The second tab uses `arena` and the third uses `flow`. Keep the supplied eight, two and two card layout when replacing stages. Duplicate a chart from the same mode, keep the corresponding scene, edit its fields, and put the new chart path in the intended slot. The Stage 12 chart is named `beatmaps/stage_12_custom.json`.
 
-A chart's `characters` array determines which resources own its two actors or motifs. New assets in 07–12 use centered poses with **Sprite Scale**, **Anchor Offset** and **Tint**. Use the first slot's **Portrait** for new custom card art. The citadel uses the `drum` theme prop. In the arenas, the first character's idle texture replaces the rotating emblem and the second controls the diamond. In the ink stages the first character replaces the koi or cranes and the second's idle texture replaces the seal. The Mint uses a bird per side. Its optional theme props are `left_coin`, `right_coin` and `star_coin`. Use transparent external art so the HUD stays visible. Turn off the appropriate procedural scenery by assigning **Background Texture**. You can also overlay **Midground** and **Foreground**. The default fonts are Lilita One for paper, Anton for geometry and Kaisei Tokumin for brush and engraving.
+A chart's `characters` array determines which resources own its two actors or motifs. New assets in 07–12 use centered poses with **Sprite Scale**, **Anchor Offset** and **Tint**. Use the first slot's **Portrait** for new custom card art. The citadel uses the `drum` theme prop. In the arenas, the first character's idle texture replaces the rotating emblem and the second controls the diamond. In the ink stages the first character replaces the koi or cranes and the second's idle texture replaces the seal. Rook and Ace supply the thief and glove. The heist prop keys are `dial`, `tap`, `hold_start`, `hold_end`, `double` and `chord`. The three touch controls use the `tap`, `hold` and `double` button slots. Use transparent external art so the HUD stays visible. Turn off the appropriate procedural scenery by assigning **Background Texture**. You can also overlay **Midground** and **Foreground**. The default fonts are Lilita One for paper, Anton for geometry and heist lettering and Kaisei Tokumin for brush lettering.
 
 ### Two hands
 
@@ -96,7 +96,22 @@ Use **Z / A / Left** and **X / D / Right** or tap opposite halves of a touch scr
 
 `sync_ms` sets the maximum spread between hands. At the default 40 ms the less accurate hand determines Perfect or Good. A lone hand, a larger spread, or borderline timing gives Half (0.5, combo broken). Missing both scores zero. A wrong hand on a single strike is a miss. Set the `left`, `right` and `chord` sound paths separately.
 
-For `vault`, write timed `left`, `right` and `chord` targets directly. The `approach` value gives travel time in beats. Use ascending `phases` such as `[{"beat":0,"name":"Casing","energy":0.28},{"beat":16,"name":"Alarm","energy":1}]`. Energy ranges from 0 to 1 and changes the vault pulse and particle count. The last target starts the opening animation. To chart an onset at decoded time (t) seconds, use `beat = (t + offset_ms / 1000) * bpm / 60`. Keep the unrounded position until writing the JSON. See [the supplied score analysis](docs/TRACK.md).
+### HEIST GROOVE!
+
+The `vault` chart runs on a single angled lane. Use quarter-beat multiples for sixteenths. Leave a gap between the final endpoint and the next event.
+
+```json
+[
+  {"beat": 2, "type": "tap"},
+  {"beat": 3, "type": "hold", "duration": 1.5},
+  {"beat": 5, "type": "double", "spacing": 0.5},
+  {"beat": 6, "type": "chord", "big": true}
+]
+```
+
+The keyboard accepts Space, Z, X or either horizontal arrow for stars, holds and both chevron taps. Press Z + X or both arrows within `sync_ms` for slams. Tap the corresponding on-screen control and lift HOLD at the tail. Press DOUBLE twice. Touch TAP and DOUBLE simultaneously for a slam, or use both mouse buttons on TAP.
+
+Set `approach` in beats, `kick_beats` for background accents and `phases` to ordered objects with `beat`, `name` and `energy` from 0 to 1. Each Perfect or Good advances the clean chain. From `fever_combo` (12) onward the take doubles. Other ratings break fever. Accuracy stays unmultiplied and the best take is saved separately. Use `sfx_db` for the stage trim, or M to mute. Regenerate the six noise effects with `python3 tools/generate_heist_foley.py`. See [the audio audit](docs/TRACK.md).
 
 ### Dodge & Pulse
 
@@ -130,7 +145,7 @@ Keep each slider free of overlapping targets. The initial aim must be inside the
 
 ## Progress and verification
 
-All twelve posters are unlocked. Best accuracy, grade and a normalized score out of 100,000 are stored by stage ID in `user://settings.cfg` alongside volume, calibration and Cue Assist. A lower score leaves the record intact. SUPERB! starts at 90% and OK at 70%. Rebranding changes Godot's default user-data directory from Mochi Mambo! to BEAT PARADE! so existing players should calibrate once in the new app.
+All twelve posters are unlocked. Best accuracy, grade and a normalized score out of 100,000 (the take for Stage 12) are stored by stage ID in `user://settings.cfg` alongside volume, calibration and Cue Assist. A lower score leaves the record intact. SUPERB! starts at 90% and OK at 70%. Rebranding changes Godot's default user-data directory from Mochi Mambo! to BEAT PARADE! so existing players should calibrate once in the new app.
 
 Run these commands in the project root. The last loop uses a POSIX shell. Each real-time run takes roughly a minute (two for the custom track) and uses a temporary settings file.
 
@@ -141,6 +156,7 @@ godot --headless --script tests/run.gd
 godot --headless --script tests/anthology.gd
 godot --headless --script tests/controls.gd
 godot --headless --script tests/arcade.gd
+godot --headless --script tests/heist.gd
 for stage in 1 2 3 4 5 6 7 8 9 10 11 12; do
   godot --headless --script tests/playthrough.gd -- "$stage" || exit 1
 done

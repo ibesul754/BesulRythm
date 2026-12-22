@@ -192,7 +192,7 @@ static func open(path: String) -> StageConfig:
 	for key: String in data.sfx:
 		if not stage.sounds.has(key):
 			stage.sounds[key] = asset(data.sfx[key]) as AudioStream
-	for key: String in ["left","right","chord","hum","zap","dash","graze"]:
+	for key: String in ["left","right","chord","hum","zap","dash","graze","tap","double","hold_tick"]:
 		if not stage.sounds.get(key):
 			stage.sounds[key] = stage.sounds.perfect
 	stage.music = asset(data.audio_path) as AudioStream
