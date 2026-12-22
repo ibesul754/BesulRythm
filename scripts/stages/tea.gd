@@ -4,7 +4,7 @@ func sky() -> void:
 	oval(856,154,89+pulse*2,89+pulse*2,t.accent)
 	for i: int in 13:
 		var h: float = 117+(i*71)%128
-		draw_rect(Rect2(i*110-24,472-h,104,h),t.sky_detail)
+		paint_rect(Rect2(i*110-24,472-h,104,h),t.sky_detail)
 		for j: int in 4:
 			box(i*110+7+36*(j%2),505-h+47*floorf(j*.5),18,28,3,t.leaf if (i+j)%3 else t.accent)
 	for i: int in 100:
@@ -73,7 +73,7 @@ func perform() -> void:
 		var path: PackedVector2Array = []
 		for j: int in 28:
 			path.append(Vector2(568-162*sip+i*29+11*sin(beat*2+j*.27+i),490-j*5-108*sip))
-		draw_polyline(path,Color(white,.63-.49*sip),6,true)
+		paint_polyline(path,Color(white,.63-.49*sip),6,true)
 	if miss>0:
 		for i: int in 10:
 			oval(594+(i-5)*48*(1-miss),504-sin(PI*miss)*(96+i%3*46),10,14,t.accent,3)

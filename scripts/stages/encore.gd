@@ -18,7 +18,7 @@ func sky() -> void:
 func setting() -> void:
 	for i: int in 19:
 		var x: float = fposmod(i*97-beat*204,1843)-161
-		draw_rect(Rect2(x,342+(i*73)%103,83,278),t.leaf)
+		paint_rect(Rect2(x,342+(i*73)%103,83,278),t.leaf)
 		stroke(Vector2(x,399),Vector2(x+56,399),5,t.sky_detail)
 	box(640,568,1380,216,14,t.primary,8)
 	box(640,462,1370,43,12,t.wood_shadow,8)

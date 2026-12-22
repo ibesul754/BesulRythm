@@ -43,6 +43,7 @@ var latch_at: float = INF
 
 func _ready() -> void:
 	Input.use_accumulated_input = false
+	init_canvas()
 	bridge.attach(_pad_input)
 	if bridge.active or OS.has_feature("xbox_web"):
 		_set_pad(true)
@@ -65,6 +66,7 @@ func _ready() -> void:
 func _volume() -> void:
 	Conductor.player.volume_db = linear_to_db(maxf(.00001,prefs.music*.01))
 	Conductor.effects_gain = linear_to_db(maxf(.00001,prefs.effects*.01))
+	Conductor.refresh_volume()
 
 func _menu_music() -> void:
 	_volume()
@@ -408,6 +410,8 @@ func _action(id: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
+		if bridge.active and event is InputEventMouseMotion and using_pad:
+			return
 		event = make_input_local(event)
 		if not event is InputEventMouseMotion or event.relative.length_squared()>1:
 			_set_pad(false)
@@ -552,9 +556,20 @@ func _process(delta: float) -> void:
 		punch += t.beat_punch*pow(1-Conductor.beat_phase,4)*t.camera_shake
 	world.scale = Vector2.ONE*(1+.009*punch)
 	world.position = Vector2(640,360)*(1-world.scale.x)+Vector2(0,4*punch*cos(flash*9))
-	queue_redraw()
+	if canvas:
+		if lobby.visible:
+			lobby.submit_layer()
+		elif view:
+			view.submit_layer()
+			for part: Node in view.get_children():
+				if part is PaperSurface and part.visible:
+					part.submit_layer()
+		submit_layer()
+		flush_canvas()
+	else:
+		queue_redraw()
 
-func _draw() -> void:
+func illustrate() -> void:
 	var pulse: float = pow(1-Conductor.beat_phase,3.0)*t.beat_pulse
 	match screen:
 		Screen.TITLE,Screen.SELECT: pass
@@ -562,7 +577,7 @@ func _draw() -> void:
 			if stage.mode=="echo":
 				_hud(pulse)
 		_:
-			draw_rect(Rect2(0,0,1280,720),Color(ink,.29))
+			paint_rect(Rect2(0,0,1280,720),Color(ink,.29))
 			var h: float = 580 if screen == Screen.RESULTS else 548
 			var w: float = 670 if screen == Screen.RESULTS else 610
 			if t.panel:
@@ -604,25 +619,25 @@ func _draw() -> void:
 		# Clip oversize scenery and camera punches to the TV frame.
 		var matte: Color = home.ink
 		for x: int in [-240,1280]:
-			draw_rect(Rect2(x,-150,240,1020),matte)
+			paint_rect(Rect2(x,-150,240,1020),matte)
 		for y: int in [-150,720]:
-			draw_rect(Rect2(0,y,1280,150),matte)
+			paint_rect(Rect2(0,y,1280,150),matte)
 
 func _folio(w: float,h: float) -> void:
 	var bounds: Rect2 = Rect2(640-w/2,360-h/2,w,h)
-	draw_rect(Rect2(bounds.position+Vector2(10,13),bounds.size),ink)
-	draw_rect(bounds,white)
+	paint_rect(Rect2(bounds.position+Vector2(10,13),bounds.size),ink)
+	paint_rect(bounds,white)
 	match stage.mode:
 		"arena":
-			draw_rect(bounds,ink,false,7)
+			paint_rect(bounds,ink,false,7)
 			for i: int in 18:
 				var x: float = bounds.position.x+23+i*30
 				poly([Vector2(x,360-h/2+10),Vector2(x+12,360-h/2+10),Vector2(x+2,360-h/2+25),Vector2(x-10,360-h/2+25)],t.primary)
 		"flow":
-			draw_rect(bounds.grow(-12),ink,false,3)
+			paint_rect(bounds.grow(-12),ink,false,3)
 			for i: int in 9:
 				var p: Vector2 = bounds.position+Vector2(31+i*14,29+(i*13)%17)
-				draw_circle(p,1+i%6,t.primary)
+				paint_circle(p,1+i%6,t.primary)
 		"vault":
 			HeistPrint.cut(self,[243,94,932,22,1025,105,291,151],t.primary)
 			HeistPrint.cut(self,[235,144,981,46,1004,597,322,677],ink)
@@ -635,19 +650,19 @@ func _transition() -> void:
 	var u: float = smoothstep(0,1,wipe)
 	if stage.mode=="arena":
 		move(640+(u-.5)*3700,360,-.3)
-		draw_rect(Rect2(-835,-911,1670,1822),ink)
+		paint_rect(Rect2(-835,-911,1670,1822),ink)
 		for j: int in 5:
-			draw_rect(Rect2(-831+38*j,-911,21,1822),t.primary)
-		draw_rect(Rect2(-564,-78,1128,156),t.accent)
+			paint_rect(Rect2(-831+38*j,-911,21,1822),t.primary)
+		paint_rect(Rect2(-564,-78,1128,156),t.accent)
 		label(stage.title.to_upper(),0,-6,93,ink)
 		back()
 	elif stage.mode=="flow":
 		move(640+(u-.5)*3570,360,-.09)
 		for j: int in 81:
 			var y: int = j*12-480
-			draw_line(Vector2(-802+sin(j*52)*38,y),Vector2(793+sin(j*14)*35,y+12),ink,17)
+			paint_line(Vector2(-802+sin(j*52)*38,y),Vector2(793+sin(j*14)*35,y+12),ink,17)
 		label(stage.title,0,-7,76,white)
-		draw_rect(Rect2(-72,87,144,9),t.primary)
+		paint_rect(Rect2(-72,87,144,9),t.primary)
 		back()
 	elif stage.mode=="vault":
 		move(640+(u-.5)*3870,360,-.132)
@@ -824,8 +839,8 @@ func _score(pulse: float) -> void:
 		label("%.1f%% rating"%judge.accuracy(),640,245,38,ink)
 		label("%02d GRAZES    /    %02d HITS"%[judge.grazes,judge.damage],640,340,32,ink)
 		label("SHIELD   %02d"%view.arena.hp,640,433,39,ink)
-		draw_rect(Rect2(390,498,500,12),ink)
-		draw_rect(Rect2(390,498,5*judge.accuracy(),12),t.primary)
+		paint_rect(Rect2(390,498,500,12),ink)
+		paint_rect(Rect2(390,498,5*judge.accuracy(),12),t.primary)
 		return
 	label("%.1f%% accuracy    /    %d max combo"%[judge.accuracy(),judge.best],640,225,32,ink)
 	for i: int in 4:
@@ -845,8 +860,8 @@ func _score(pulse: float) -> void:
 		limit = maxf(limit,stage.windows[2]*note.scale)
 	for i: int in 2:
 		var width: float = 520*stage.windows[1-i]/limit
-		draw_rect(Rect2(640-width/2,445,width,44),t.good if i==0 else t.perfect)
-	draw_line(Vector2(640,438),Vector2(640,496),ink,4)
+		paint_rect(Rect2(640-width/2,445,width,44),t.good if i==0 else t.perfect)
+	paint_line(Vector2(640,438),Vector2(640,496),ink,4)
 	var index: int = 0
 	for item: Dictionary in judge.history:
 		if item.grade!="miss" and is_finite(item.delta_ms):
@@ -864,7 +879,9 @@ func _change_tab(index: int) -> void:
 	lobby.focus = -1
 
 func _axis() -> Vector2:
-	if using_pad:
+	# WebView2 can synthesize pointer movement while a stick is held.
+	# The physical stick and D-pad retain control until released.
+	if pad.axis()!=Vector2.ZERO:
 		return pad.axis()
 	var axis: Vector2 = Vector2(
 		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
@@ -1032,12 +1049,12 @@ func _heist_results() -> void:
 		var x: int = 430+i*140
 		HeistPrint.tape(self,x,381,118,66,-.08,t.primary if i==3 else ink,white,str(amount),39)
 		label(["STEAL!","SLICK!","PARTIAL","MISS!"][i],x,443,22,ink)
-	draw_rect(Rect2(407,474,466,19),ink)
-	draw_line(Vector2(640,466),Vector2(640,499),t.primary,6)
+	paint_rect(Rect2(407,474,466,19),ink)
+	paint_line(Vector2(640,466),Vector2(640,499),t.primary,6)
 	for item: Dictionary in judge.history:
 		if item.grade!="miss" and is_finite(item.delta_ms):
 			var x: float = 640+clampf(item.delta_ms/stage.windows[2],-1,1)*229
-			draw_line(Vector2(x,477),Vector2(x,490),white,2)
+			paint_line(Vector2(x,477),Vector2(x,490),white,2)
 	label("EARLY                          ON BEAT                          LATE",640,518,21,ink)
 
 func _set_pad(value: bool) -> void:
@@ -1081,6 +1098,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _pad_input(event: InputEvent) -> void:
+	# Integrate the previous direction up to the input edge. A complete
+	# press/release between rendered frames must still move the player.
+	if screen==Screen.PLAY and stage.mode=="arena" and wipe<=0:
+		Conductor.sample()
+		view.arena.advance(Conductor.song_beat,_axis())
 	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
 		pad.motion(event)
 		if pad.axis().length()>.23:
@@ -1163,6 +1185,8 @@ func _navigate(delta: float) -> void:
 
 func _pad_play(event: InputEvent,token: int) -> void:
 	if stage.mode=="arena":
+		if event.is_action("toggle_assist"):
+			view.show_fps = not view.show_fps
 		if event.is_action("dash"):
 			Conductor.sample()
 			view.arena.advance(Conductor.song_beat,_axis())

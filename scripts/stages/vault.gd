@@ -21,7 +21,7 @@ func setup(stage: StageConfig, roster: Array[StageConfig]) -> void:
 		for i: int in 23:
 			dots.append(Vector2(i*14+(j%2)*7,j*14))
 
-func _draw() -> void:
+func illustrate() -> void:
 	if not judge or not pads:
 		return
 	slam = last_event.get("type")=="chord" and result in ["good","perfect"]
@@ -43,7 +43,7 @@ func _draw() -> void:
 	if not judge.held.is_empty():
 		charge = clampf(1-(judge.held.event.beat-beat)/judge.held.event.duration,0,1)
 	_backdrop()
-	draw_rect(Rect2(0,576,1280,144),ink)
+	paint_rect(Rect2(0,576,1280,144),ink)
 	Print.cut(self,[0,561,1280,427,1280,580,0,656],ink)
 	_runway()
 	_hud()
@@ -54,7 +54,7 @@ func _draw() -> void:
 func _backdrop() -> void:
 	var force: float = (kick*(.46+chapter.energy*.54)+hit*.48)*t.beat_pulse
 	var dark: bool = judge.fever and fposmod(flow_beat+.5,2)<.65
-	draw_rect(Rect2(0,0,1280,720),ink)
+	paint_rect(Rect2(0,0,1280,720),ink)
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
@@ -68,12 +68,12 @@ func _backdrop() -> void:
 		Print.cut(self,[700,326,1280,39,1280,158],ink)
 		Print.cut(self,[1008,343,1280,201,1280,317],white)
 		move(-98,24,-.29)
-		for j: int in dots.size():
-			draw_circle(dots[j],maxf(.6,5-(j%23)*.19),ink)
+		for j: int in range(0,dots.size(),2 if canvas else 1):
+			paint_circle(dots[j],maxf(.6,5-(j%23)*.19),ink)
 		back()
 		move(1091,178,-.29)
-		for j: int in dots.size():
-			draw_circle(dots[j],1+(j%23)*.23,red if dark else ink)
+		for j: int in range(0,dots.size(),2 if canvas else 1):
+			paint_circle(dots[j],1+(j%23)*.23,red if dark else ink)
 		back()
 		for i: int in (28 if judge.fever else 13):
 			var v: Vector2 = Vector2.from_angle(i*.38-.6)
@@ -117,30 +117,30 @@ func _safe(force: float) -> void:
 	poly(gear,ink)
 	for i: int in 60:
 		var v: Vector2 = Vector2.from_angle(i*TAU/60)
-		draw_line(v*(164 if i%5==0 else 182),v*197,red if i%5 else white,5 if i%5 else 9,true)
-	draw_arc(Vector2.ZERO,155,0,TAU,112,red,8,true)
+		paint_line(v*(164 if i%5==0 else 182),v*197,red if i%5 else white,5 if i%5 else 9,true)
+	paint_arc(Vector2.ZERO,155,0,TAU,112,red,8,true)
 	for i: int in 6:
 		move(0,0,TAU*i/6-flow_beat*.235)
 		Print.cut(self,[0,-144,122,-69,52,-66,0,-42,-40,-51],red)
 		back()
 	if charge>0:
-		draw_arc(Vector2.ZERO,160,-PI*.5,-PI*.5+TAU*charge,96,white,19,true)
+		paint_arc(Vector2.ZERO,160,-PI*.5,-PI*.5+TAU*charge,96,white,19,true)
 	back()
 
 func _runway() -> void:
 	move(STRIKE.x,STRIKE.y,ANGLE)
-	draw_rect(Rect2(-300,-83,1520,180),ink)
-	draw_rect(Rect2(-300,-79,1520,159),white)
-	draw_rect(Rect2(-300,-72,1520,143),ink)
-	draw_rect(Rect2(-300,71,1520,6),red)
+	paint_rect(Rect2(-300,-83,1520,180),ink)
+	paint_rect(Rect2(-300,-79,1520,159),white)
+	paint_rect(Rect2(-300,-72,1520,143),ink)
+	paint_rect(Rect2(-300,71,1520,6),red)
 	for i: int in 14:
 		var x: float = fposmod(i*108-39*beat,1480)-284
 		Print.cut(self,[x,82,x+69,82,x+53,94,x-16,94],red if i%3==0 else white)
 	for n: int in range(floori(beat+.5),floori(beat+.5)+5):
 		var x: float = (n-.5-beat)*speed
-		draw_line(Vector2(x,49),Vector2(x,67),white,4)
-		draw_line(Vector2(x,-49),Vector2(x,-67),white,4)
-		draw_line(Vector2(x+speed*.5,56),Vector2(x+speed*.5,67),red,4)
+		paint_line(Vector2(x,49),Vector2(x,67),white,4)
+		paint_line(Vector2(x,-49),Vector2(x,-67),white,4)
+		paint_line(Vector2(x+speed*.5,56),Vector2(x+speed*.5,67),red,4)
 	for j: int in 6:
 		var x: int = -305+38*j
 		Print.cut(self,[x,-28,x+21,-28,x+41,0,x+21,28,x,28,x+22,0],red)
@@ -191,8 +191,8 @@ func _runway() -> void:
 func _ribbon(x: float,tail: float,active: bool) -> void:
 	if tail-x<.6:
 		return
-	draw_rect(Rect2(x,-28,tail-x,56),white)
-	draw_rect(Rect2(x,-22,tail-x,44),red)
+	paint_rect(Rect2(x,-28,tail-x,56),white)
+	paint_rect(Rect2(x,-22,tail-x,44),red)
 	for j: int in floori((tail-x)/40):
 		var at: float = tail-j*40
 		Print.cut(self,[at-36,-21,at-11,-21,at-25,21,at-39,21],ink if not active else white)
@@ -215,7 +215,7 @@ func _note(e: Dictionary,x: float) -> void:
 			Print.chevrons(self,1,0,1.44,red)
 			Print.chevrons(self,0,0,1.09,white)
 			if e.part==0:
-				draw_line(Vector2(63,0),Vector2(e.get("spacing",.5)*speed-62,0),red,7)
+				paint_line(Vector2(63,0),Vector2(e.get("spacing",.5)*speed-62,0),red,7)
 		"chord":
 			Print.strip(self,112,163,white,.24)
 			Print.strip(self,99,154,red,.24)
@@ -274,7 +274,7 @@ func _hud() -> void:
 		elif beat<=final_beat+.28:
 			hint = "A    TAP        RT    HOLD        X    DOUBLE"
 	Print.tape(self,944,500,514,37,-.127,white,ink,hint,22)
-	draw_rect(Rect2(0,713,1280*clampf(beat/final_beat,0,1),7),red)
+	paint_rect(Rect2(0,713,1280*clampf(beat/final_beat,0,1),7),red)
 
 func upcoming() -> String:
 	for note: Dictionary in judge.notes:

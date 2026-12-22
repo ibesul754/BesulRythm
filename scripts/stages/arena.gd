@@ -2,7 +2,7 @@ extends StageView
 
 const FIELD: Rect2 = ArenaState.FIELD
 
-func _draw() -> void:
+func illustrate() -> void:
 	if not arena:
 		return
 	var boss: bool = config.options.boss
@@ -11,17 +11,17 @@ func _draw() -> void:
 		if beat>=boundary:
 			phase += 1
 	var drop: float = pow(1-fposmod(maxf(beat,0),8)/8,33)
-	draw_rect(Rect2(-80,-80,1440,880),ink)
+	paint_rect(Rect2(-80,-80,1440,880),ink)
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
 		for x: int in range(0,1280,39):
-			draw_line(Vector2(x,109),Vector2(x,644),Color(white,.086),1)
+			paint_line(Vector2(x,109),Vector2(x,644),Color(white,.086),1)
 		for y: int in range(109,650,39):
-			draw_line(Vector2(0,y),Vector2(1280,y),Color(white,.086),1)
-		for i: int in 430:
+			paint_line(Vector2(0,y),Vector2(1280,y),Color(white,.086),1)
+		for i: int in range(0,430,3 if canvas else 1):
 			var p: Vector2 = Vector2(947+i%30*12,121+floorf(i/30.)*12)
-			draw_circle(p,1+i%30*.067,Color(white,.17))
+			paint_circle(p,1+i%30*.067,Color(white,.17))
 		if boss:
 			_monolith(phase,drop)
 		elif not override_actor(0,"idle",Vector2(640,373),Vector2(437,437)):
@@ -29,7 +29,7 @@ func _draw() -> void:
 			for i: int in 5:
 				move(0,0,.12*i+.1*sway)
 				var r: float = 227-i*38
-				draw_polyline([Vector2(0,-r),Vector2(.89*r,.5*r),Vector2(-.89*r,.5*r),Vector2(0,-r)],Color(t.primary,.14+i*.04),11,true)
+				paint_polyline([Vector2(0,-r),Vector2(.89*r,.5*r),Vector2(-.89*r,.5*r),Vector2(0,-r)],Color(t.primary,.14+i*.04),11,true)
 				back()
 			back()
 	if t.midground:
@@ -42,11 +42,11 @@ func _draw() -> void:
 			var v: Vector2 = Vector2.from_angle(i*2.4)
 			var p: Vector2 = (arena.hero if beat-arena.hurt_at<1 else Vector2(640,374))+v*(i*13+53)*(1.4-drop)
 			poly([p,p+v*18,p+v.orthogonal()*5],t.primary if i%3 else t.accent)
-	draw_rect(Rect2(0,0,1280,109),ink)
-	draw_rect(Rect2(0,643,1280,90),ink)
-	draw_rect(Rect2(0,109,55,534),ink)
-	draw_rect(Rect2(1225,109,55,534),ink)
-	draw_rect(FIELD,white,false,3)
+	paint_rect(Rect2(0,0,1280,109),ink)
+	paint_rect(Rect2(0,643,1280,90),ink)
+	paint_rect(Rect2(0,109,55,534),ink)
+	paint_rect(Rect2(1225,109,55,534),ink)
+	paint_rect(FIELD,white,false,3)
 	for i: int in arena.trail.size():
 		_diamond(arena.trail[i],13-i*.61,Color(t.accent,.58-i*.03))
 	var hero: Vector2 = arena.hero
@@ -58,16 +58,18 @@ func _draw() -> void:
 	if beat-arena.graze_at<1:
 		label("GRAZE +",hero.x,hero.y-51,24,t.accent,6)
 	if beat-arena.hurt_at<.65:
-		draw_rect(FIELD,t.primary,false,12)
+		paint_rect(FIELD,t.primary,false,12)
 		label("−1",hero.x,hero.y+51,30,t.primary,6)
 	label(config.title.to_upper(),212,51,41,white)
 	label("PHASE  /  %02d"%phase,608,53,26,t.accent)
+	if show_fps:
+		label("%d FPS    /    %.1f s"%[Engine.get_frames_per_second(),Conductor.song_time_sec],952,53,27,white)
 	for i: int in int(config.options.shield):
 		var x: int = 58+i*28
 		poly([Vector2(x,692),Vector2(x+10,665),Vector2(x+31,665),Vector2(x+21,692)],t.primary if i<arena.hp else t.leaf)
 	label("GRAZE   %02d"%judge.grazes,1118,678,24,white)
 	label(("Stick   Move    /    A   RT   RB   Dash" if gamepad else config.hint) if beat<8 else ("DASH READY" if beat-arena.dash_at>=config.options.cooldown else "RECHARGING"),640,679,23,t.accent)
-	draw_rect(Rect2(55,709,1170*clampf(Conductor.song_time_sec/config.music.get_length(),0,1),5),t.primary)
+	paint_rect(Rect2(55,709,1170*clampf(Conductor.song_time_sec/config.music.get_length(),0,1),5),t.primary)
 	if t.foreground:
 		image(t.foreground,640,360,1280,720)
 
@@ -78,11 +80,11 @@ func _monolith(phase: int,drop: float) -> void:
 	move(640,375,beat*.08+phase*.46,1+.23*drop,1+.23*drop)
 	if not override_actor(0,"idle",Vector2.ZERO,Vector2(310,390)):
 		for i: int in range(4,0,-1):
-			draw_rect(Rect2(-90-i*10,-133-i*15,180+20*i,266+30*i),Color(t.primary,.15),false,4)
-		draw_rect(Rect2(-92,-148,184,296),t.leaf)
+			paint_rect(Rect2(-90-i*10,-133-i*15,180+20*i,266+30*i),Color(t.primary,.15),false,4)
+		paint_rect(Rect2(-92,-148,184,296),t.leaf)
 		poly([Vector2(-92,-148),Vector2(92,-148),Vector2(-92,148)],t.sky_detail)
 		for i: int in 5:
-			draw_rect(Rect2(-79,69+i*13,153,5),ink)
+			paint_rect(Rect2(-79,69+i*13,153,5),ink)
 		_diamond(Vector2.ZERO,77,ink)
 		_diamond(Vector2.ZERO,54+8*pulse,t.primary)
 		_diamond(Vector2.ZERO,24,t.accent)
@@ -96,33 +98,33 @@ func _hazard(e: Dictionary) -> void:
 	var w: float = 2+charge*3 if warning else e.width
 	if e.shape=="wall":
 		for r: Rect2 in ArenaState.bars(e,u):
-			draw_rect(r,c,not warning,4 if warning else -1)
+			paint_rect(r,c,not warning,4 if warning else -1)
 			if warning:
 				var vector: Vector2 = (FIELD.get_center()-r.get_center()).normalized()
-				draw_line(r.get_center(),r.get_center()+vector*105,c,4)
+				paint_line(r.get_center(),r.get_center()+vector*105,c,4)
 		return
 	var p: Vector2 = ArenaState.origin(e)
 	match e.shape:
 		"laser","saw":
 			var d: Vector2 = Vector2.from_angle(ArenaState.angle(e,u))
 			var length: float = 1370 if e.shape=="laser" else 435
-			draw_line(p-d*length,p+d*length,c,w,true)
+			paint_line(p-d*length,p+d*length,c,w,true)
 			if warning:
-				draw_dashed_line(p-d*length,p+d*length,white,2,24)
+				paint_dashed_line(p-d*length,p+d*length,white,2,24)
 				for side: int in [-1,1]:
-					draw_line(p-d*length+side*d.orthogonal()*e.width*.5,p+d*length+side*d.orthogonal()*e.width*.5,c,1)
+					paint_line(p-d*length+side*d.orthogonal()*e.width*.5,p+d*length+side*d.orthogonal()*e.width*.5,c,1)
 			elif e.shape=="saw":
 				for i: int in range(-16,17):
 					_diamond(p+d*26*i,15,white if i%3==0 else c)
 			else:
-				draw_line(p-d*length,p+d*length,white,4)
+				paint_line(p-d*length,p+d*length,white,4)
 		"ring":
-			draw_arc(p,maxf(1,83*(1-charge) if warning else u*900),0,TAU,144,c,w,true)
+			paint_arc(p,maxf(1,83*(1-charge) if warning else u*900),0,TAU,144,c,w,true)
 		"burst":
 			for i: int in int(e.rays):
 				var d: Vector2 = Vector2.from_angle(i*TAU/e.rays)
 				if warning:
-					draw_line(p+d*12,p+d*118,c,3)
+					paint_line(p+d*12,p+d*118,c,3)
 				else:
 					var bullet: Vector2 = p+d*u*1300
 					_diamond(bullet,w*.65,c)

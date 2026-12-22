@@ -17,7 +17,7 @@ func sky() -> void:
 		for i: int in 17:
 			var x: float = fposmod(i*99-distance*(.21+.31*layer),1683)-166
 			var y: float = 313+layer*107+(i*97)%126
-			draw_rect(Rect2(x,y,96,407),tint)
+			paint_rect(Rect2(x,y,96,407),tint)
 			stroke(Vector2(x+22,y),Vector2(x+22,y-32),8,tint)
 			for j: int in 12:
 				if (j+i)%5:
@@ -65,8 +65,8 @@ func perform() -> void:
 			var points: PackedVector2Array = []
 			for j: int in 23:
 				points.append(Vector2(42+j*12,64+i*22+sin(beat*3-j*.45)*j*1.28-1.3*j))
-			draw_polyline(points,ink,31,true)
-			draw_polyline(points,t.primary,22,true)
+			paint_polyline(points,ink,31,true)
+			paint_polyline(points,t.primary,22,true)
 		box(0,68,200,49,22,t.primary,6)
 	actor(1,0,-22,1.12,.06*sway,true)
 	back()
@@ -81,14 +81,14 @@ func perform() -> void:
 		move(392+flight*289,352+flight*65-sin(flight*PI)*115,.23*sin(flight*TAU))
 		if not prop("letter",0,0,96,68):
 			box(0,0,96,68,8,white,6)
-			draw_polyline([Vector2(-45,-29),Vector2(0,8),Vector2(45,-29)],ink,5,true)
+			paint_polyline([Vector2(-45,-29),Vector2(0,8),Vector2(45,-29)],ink,5,true)
 			oval(0,6,10,10,t.primary)
 		back()
 	if hit>0:
 		move(x-168-43*hit,y+67-55*hit,-.35,hit,hit)
 		if not prop("letter",0,0,88,56):
 			box(0,0,88,56,8,white,5)
-			draw_polyline([Vector2(-40,-22),Vector2(0,7),Vector2(40,-22)],ink,4,true)
+			paint_polyline([Vector2(-40,-22),Vector2(0,7),Vector2(40,-22)],ink,4,true)
 		back()
 	for i: int in 9:
 		var a: Vector2 = Vector2(fposmod(i*286-distance*1.4,1430)-150,195+i*39)

@@ -26,18 +26,26 @@ func read(values: Array) -> void:
 	if values.size()!=5:
 		return
 	var buttons: int = int(values[0])
-	for i: int in AXES.size():
-		var value: float = float(values[i+1])
-		if value!=axes[i]:
-			axes[i] = value
-			var motion: InputEventJoypadMotion = InputEventJoypadMotion.new()
-			motion.axis = AXES[i]
-			motion.axis_value = value
-			send.call(motion)
-	for i: int in BUTTONS.size():
+	# The trigger axes come after stick and digital direction edges.
+	for i: int in 2:
+		_axis(i,float(values[i+1]))
+	# Apply all directions before any dash in the same hardware reading.
+	for i: int in [6,7,8,9,0,1,2,3,4,5,10,11]:
 		if (buttons^mask)&(1<<i):
 			var change: InputEventJoypadButton = InputEventJoypadButton.new()
 			change.button_index = BUTTONS[i]
 			change.pressed = (buttons&(1<<i))!=0
 			send.call(change)
+	for i: int in [2,3]:
+		_axis(i,float(values[i+1]))
 	mask = buttons
+
+
+func _axis(i: int,value: float) -> void:
+	if value==axes[i]:
+		return
+	axes[i] = value
+	var motion: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	motion.axis = AXES[i]
+	motion.axis_value = value
+	send.call(motion)

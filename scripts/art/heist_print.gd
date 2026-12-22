@@ -65,7 +65,7 @@ static func sleeve(p: Paper,item: StageConfig,active: bool,sway: float,pulse: fl
 	strip(p,260,225,p.t.primary,.035)
 	for j: int in 12:
 		for i: int in 6:
-			p.draw_circle(Vector2(-112+j*10,-75+i*13),1.4+i*.42,p.ink)
+			p.paint_circle(Vector2(-112+j*10,-75+i*13),1.4+i*.42,p.ink)
 	cut(p,[-130,40,131,-81,129,-28,-130,76],p.ink)
 	spark(p,0,-42,68,-.25,p.white)
 	if item.characters[0].portrait:

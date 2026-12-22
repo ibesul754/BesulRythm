@@ -2,6 +2,12 @@
 
 Use Godot Android to play or edit the project. Import project.godot in the extracted project folder and press Play. The GitHub build uses the saved files on GitHub, so changes made only on your phone will stay on your phone.
 
+## Xbox performance update 1.1
+
+The second tab uses the left stick or D-pad to steer the diamond. A, RB or RT dashes. Press Y in either arena to toggle a frame rate and song-time readout. Use the active TV or soundbar and calibrate again after the update.
+
+Install the update over the existing copy first. If a new certificate is requested, use the one included with this build in the Xbox portal. Removing the old app can erase saves. If WebView2 shows a black screen or performs worse, fully quit the game, hold LB before launching it, and release LB when the logo appears to try the system compositor.
+
 ## Get the Xbox package
 
 1. In Chrome, sign into GitHub and visit https://github.com/ibesul754/BesulRythm/actions/workflows/xbox.yml

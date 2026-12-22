@@ -75,7 +75,7 @@ func draw_buttons(skin: String="echo") -> void:
 		box(0,2 if down else 6,w,h,radius,ink)
 		box(0,0,w,h,radius,item.color,4 if square else 5)
 		if skin=="flow":
-			draw_line(Vector2(-w/2-2,h/2),Vector2(w/2+7,h/2-2),t.primary,4,true)
+			paint_line(Vector2(-w/2-2,h/2),Vector2(w/2+7,h/2-2),t.primary,4,true)
 		var fill: Color = white if item.color == t.primary or (square and item.color.get_luminance()<.3) else ink
 		var icon_x: float = 0 if item.caption == "" else -w*.5+h*.56
 		if item.icon != "":

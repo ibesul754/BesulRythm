@@ -6,20 +6,20 @@ func setup(stage: StageConfig,roster: Array[StageConfig]) -> void:
 	super.setup(stage,roster)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 771
-	for i: int in 4800:
+	for i: int in (540 if canvas else 4800):
 		var p: Vector2 = Vector2(rng.randf()*1280,rng.randf()*720)
 		fibers.append(p)
 		fibers.append(p+Vector2(rng.randf_range(1,11),rng.randf_range(-2,2)))
 
-func _draw() -> void:
+func illustrate() -> void:
 	if not judge:
 		return
-	draw_rect(Rect2(-30,-30,1340,780),t.background)
+	paint_rect(Rect2(-30,-30,1340,780),t.background)
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
 		_landscape()
-	draw_multiline(fibers,Color(ink,.067),.85)
+	paint_multiline(fibers,Color(ink,.067),.85)
 	if combo>=t.energy_combo:
 		for i: int in 78:
 			var d: Vector2 = Vector2.from_angle(i*2.4)
@@ -35,23 +35,23 @@ func _draw() -> void:
 			continue
 		var center: Vector2 = ArcadeChart.point(e)
 		if next.is_finite():
-			draw_dashed_line(ArcadeChart.curve(e,1) if e.type=="slider" else center,next,Color(ink,.38),2,12)
+			paint_dashed_line(ArcadeChart.curve(e,1) if e.type=="slider" else center,next,Color(ink,.38),2,12)
 		next = center
 		var closing: float = clampf((e.beat-beat)/config.options.approach,0,1)
 		if e.type=="slider":
 			var path: PackedVector2Array = []
 			for j: int in 49:
 				path.append(ArcadeChart.curve(e,j/48.0))
-			draw_polyline(path,Color(ink,.85),judge.radius*1.57,true)
-			draw_polyline(path,t.background,judge.radius*1.41,true)
+			paint_polyline(path,Color(ink,.85),judge.radius*1.57,true)
+			paint_polyline(path,t.background,judge.radius*1.41,true)
 			for j: int in 48:
-				draw_line(path[j],path[j+1],Color(t.secondary,.83),7+24*sin(PI*j/48.),true)
+				paint_line(path[j],path[j+1],Color(t.secondary,.83),7+24*sin(PI*j/48.),true)
 			brush(path[-1],26,ink)
 			if beat>=e.beat:
 				center = ArcadeChart.curve(e,(beat-e.beat)/e.duration)
 		if e.type=="twin":
 			var twin: Vector2 = ArcadeChart.point(e,true)
-			draw_line(center,twin,t.primary,6)
+			paint_line(center,twin,t.primary,6)
 			seal(twin,"A" if gamepad else "X",closing,t.primary)
 		seal(center,("X" if gamepad else "Z") if e.type=="twin" else str(i%8+1),closing,t.primary if e.type=="twin" else t.secondary)
 		if e.type=="slider" and not judge.slider.is_empty() and judge.slider.event==e:
@@ -64,10 +64,10 @@ func _draw() -> void:
 		var color: Color = t.secondary if result in ["perfect","good"] else t.primary
 		for i: int in 22:
 			var v: Vector2 = p+Vector2.from_angle(i*2.4)*sqrt(u)*(56+i*4)
-			draw_circle(v,(1-u)*(3+i%8),color)
+			paint_circle(v,(1-u)*(3+i%8),color)
 		move(p.x,p.y-46*u,-.16)
-		draw_rect(Rect2(-72,-26,144,52),t.background)
-		draw_rect(Rect2(-72,-26,144,52),color,false,5)
+		paint_rect(Rect2(-72,-26,144,52),t.background)
+		paint_rect(Rect2(-72,-26,144,52),color,false,5)
 		label(result.to_upper(),0,-3,23,color)
 		back()
 	if t.foreground:
@@ -80,7 +80,7 @@ func _draw() -> void:
 		pad_legend(["Stick","Aim","A / X","Tap or hold","X + A","Pairs"],681)
 	else:
 		label(config.hint if beat<8 else advice,640,680,21,ink,6,t.background)
-	draw_line(Vector2(76,710),Vector2(76+1128*clampf(Conductor.song_time_sec/config.music.get_length(),0,1),710),t.primary,5)
+	paint_line(Vector2(76,710),Vector2(76+1128*clampf(Conductor.song_time_sec/config.music.get_length(),0,1),710),t.primary,5)
 	if aim.is_finite():
 		oval(aim.x,aim.y,7,7,t.primary,2)
 		arc(aim.x,aim.y,15,0,TAU,ink,2)
@@ -95,12 +95,17 @@ func seal(p: Vector2,s: String,u: float,color: Color) -> void:
 	arc(p.x,p.y,radius*(1+1.55*u),0,TAU,color,4)
 
 func brush(p: Vector2,r: float,c: Color) -> void:
+	if canvas:
+		arc(p.x,p.y,r,.05,TAU*.45,c,3)
+		arc(p.x,p.y,r,TAU*.44,TAU*.86,c,7)
+		arc(p.x,p.y,r-1,TAU*.76,TAU,c,3)
+		return
 	for j: int in 54:
 		var a: float = TAU*j/54
 		var v: Vector2 = p+Vector2.from_angle(a)*(r+sin(j*16)*1.15)
-		draw_line(v,p+Vector2.from_angle(a+.13)*r,c,2+6*pow(sin(a*.5),2),true)
+		paint_line(v,p+Vector2.from_angle(a+.13)*r,c,2+6*pow(sin(a*.5),2),true)
 		if j%3==0:
-			draw_line(v+Vector2(1,4),v+Vector2(3,7),Color(c,.6),1)
+			paint_line(v+Vector2(1,4),v+Vector2(3,7),Color(c,.6),1)
 
 func _landscape() -> void:
 	if config.options.get("landscape")=="coast":
@@ -121,11 +126,11 @@ func _landscape() -> void:
 			ridge.append(Vector2(x-237,670))
 			poly(ridge,c)
 			for j: int in 15:
-				draw_line(Vector2(x+21-j*4,top+j*5),Vector2(x-42-j*9,top+92+j*12),c,1.5,true)
-	draw_rect(Rect2(0,575,1280,145),t.background)
+				paint_line(Vector2(x+21-j*4,top+j*5),Vector2(x-42-j*9,top+92+j*12),c,1.5,true)
+	paint_rect(Rect2(0,575,1280,145),t.background)
 	for i: int in 138:
 		var p: Vector2 = Vector2(fposmod(i*381+beat*3,1380)-100,575+(i*23)%141)
-		draw_line(p,p+Vector2(39+i%56,0),Color(t.secondary,.17),1+i%2)
+		paint_line(p,p+Vector2(39+i%56,0),Color(t.secondary,.17),1+i%2)
 	for i: int in 2:
 		move(976+148*i,614+32*i+4*sway,1.05+i*.44)
 		if not override_actor(0,pose,Vector2.ZERO,Vector2(52,109)):
@@ -148,18 +153,18 @@ func _coast() -> void:
 	oval(242,265,166+pulse*4,166+pulse*4,Color(t.primary,.78))
 	for i: int in 9:
 		var p: Vector2 = Vector2(33+i*31,310+i*13)
-		draw_line(p,p+Vector2(400,0),t.background,3+i*2)
+		paint_line(p,p+Vector2(400,0),t.background,3+i*2)
 	for layer: int in 4:
 		var points: PackedVector2Array = []
 		for i: int in 137:
 			var x: float = i*10
 			var y: float = 412+layer*67+28*sin(i*.081+beat*.22+layer)+18*cos(i*.21+layer)
 			points.append(Vector2(x,y))
-		draw_polyline(points,Color(t.secondary,.46),7,true)
+		paint_polyline(points,Color(t.secondary,.46),7,true)
 		for j: int in 12:
 			for i: int in points.size():
 				points[i].y += 6+sin(i*.235+layer)
-			draw_polyline(points,Color(ink,.17),2,true)
+			paint_polyline(points,Color(ink,.17),2,true)
 	for i: int in 3:
 		move(855+i*139+9*sway,165+sin(i*2)*62,-.21+i*.08,.88-i*.11,.88-i*.11)
 		if not override_actor(0,pose,Vector2.ZERO,Vector2(183,115)):

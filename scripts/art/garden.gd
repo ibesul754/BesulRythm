@@ -7,11 +7,11 @@ var beat: float = 0.0
 var pulse: float = 0.0
 var sway: float = 0.0
 
-func _draw() -> void:
+func illustrate() -> void:
 	beat = Conductor.song_beat
 	pulse = pow(1.0-Conductor.beat_phase, 4.0)*t.beat_pulse
 	sway = sin(beat*PI)*t.beat_pulse
-	draw_rect(Rect2(-40,-40,1360,800),t.background)
+	paint_rect(Rect2(-40,-40,1360,800),t.background)
 	if t.background_texture:
 		image(t.background_texture,640,360,1310+pulse*10,740+pulse*6)
 	else:
@@ -82,17 +82,17 @@ func _hills() -> void:
 
 func _deck() -> void:
 	move(0,4*pulse)
-	draw_rect(Rect2(-30,497,1340,280),t.wood)
-	draw_rect(Rect2(-30,504,1340,144),t.accent.lerp(t.background,.56))
+	paint_rect(Rect2(-30,497,1340,280),t.wood)
+	paint_rect(Rect2(-30,504,1340,144),t.accent.lerp(t.background,.56))
 	for i: int in range(-5,6):
-		draw_line(Vector2(640+i*141,504),Vector2(640+i*184,650),Color(t.wood_shadow,.26),3,true)
+		paint_line(Vector2(640+i*141,504),Vector2(640+i*184,650),Color(t.wood_shadow,.26),3,true)
 	for i: int in 23:
 		var x: float = i*58
 		var y: float = 514+(i*73)%126
 		stroke(Vector2(x,y),Vector2(x+35+(i*19)%38,y),4,Color(t.wood,.56))
-	draw_rect(Rect2(-30,648,1340,110),t.leaf)
-	draw_rect(Rect2(-30,646,1340,8),ink)
-	draw_rect(Rect2(-30,654,1340,6),t.secondary)
+	paint_rect(Rect2(-30,648,1340,110),t.leaf)
+	paint_rect(Rect2(-30,646,1340,8),ink)
+	paint_rect(Rect2(-30,654,1340,6),t.secondary)
 	for row: int in 2:
 		for i: int in range(-1,18):
 			var x: float = i*80+row*40

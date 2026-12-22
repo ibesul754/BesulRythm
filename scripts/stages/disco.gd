@@ -4,7 +4,7 @@ func sky() -> void:
 	for i: int in range(-1,18):
 		for j: int in 8:
 			if (i+j)%2==0:
-				draw_rect(Rect2(81*i,j*81,81,81),Color(white,.24))
+				paint_rect(Rect2(81*i,j*81,81,81),Color(white,.24))
 	for i: int in 4:
 		arc(656,496,257+i*52+pulse*5,PI,TAU,[t.secondary,t.accent,t.primary,white][i],54)
 	for x: int in [120,1160]:
@@ -19,7 +19,7 @@ func setting() -> void:
 		box(x,462,141,49,23,t.secondary,6)
 	box(640,576,1400,151,12,t.wood,7)
 	for i: int in 17:
-		draw_rect(Rect2(i*80,595,80,51),white if i%2 else t.wood_shadow)
+		paint_rect(Rect2(i*80,595,80,51),white if i%2 else t.wood_shadow)
 
 func perform() -> void:
 	if procedural(0,true):

@@ -17,7 +17,7 @@ func setup(stage: StageConfig,roster: Array[StageConfig]) -> void:
 	target = Vector2(784,435)
 	source = Vector2(496,435)
 
-func _draw() -> void:
+func illustrate() -> void:
 	garden.energy = combo>=t.energy_combo
 	garden.queue_redraw()
 

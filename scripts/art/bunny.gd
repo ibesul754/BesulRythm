@@ -38,7 +38,7 @@ func animate(until: float, celebrating: bool) -> void:
 		state = _response
 	queue_redraw()
 
-func _draw() -> void:
+func illustrate() -> void:
 	var progress: float = clampf(age/maxf(.01,t.recovery_sec),0,1)
 	var impact: float = 1.0-smoothstep(.16,.9,progress)
 	var squash: float = (1-progress)*cos(progress*TAU)*(.36 if big else .21)
@@ -53,7 +53,7 @@ func _draw() -> void:
 	move(0,jump,sign_x*(.055*impact-.041*wind),1+spring,1-spring)
 	if tex:
 		var size: Vector2 = tex.get_size()*config.sprite_scale
-		draw_texture_rect(tex,Rect2(config.anchor_offset-Vector2(size.x/2,size.y),size),false,config.tint)
+		paint_texture_rect(tex,Rect2(config.anchor_offset-Vector2(size.x/2,size.y),size),false,config.tint)
 	else:
 		move(0,0,0,sign_x,1)
 		_body()

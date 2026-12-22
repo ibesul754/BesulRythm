@@ -13,11 +13,11 @@ var intro: float = 1.0
 var focus: int
 var beat: float
 
-func _draw() -> void:
+func illustrate() -> void:
 	beat = Conductor.song_beat
 	pulse = pow(1-Conductor.beat_phase,3)*t.beat_pulse
 	sway = sin(beat*PI)*t.beat_pulse
-	draw_rect(Rect2(0,0,1280,720),t.background)
+	paint_rect(Rect2(0,0,1280,720),t.background)
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
@@ -70,10 +70,10 @@ func _parade() -> void:
 			label(word,0,-7,fs,t.primary if i==0 else t.accent,10)
 			back()
 	back()
-	draw_rect(Rect2(0,495,1280,233),t.secondary)
-	draw_rect(Rect2(0,495,1280,7),ink)
+	paint_rect(Rect2(0,495,1280,233),t.secondary)
+	paint_rect(Rect2(0,495,1280,7),ink)
 	for i: int in 26:
-		draw_rect(Rect2(i*50,554,50,23),t.leaf if i%2 else white)
+		paint_rect(Rect2(i*50,554,50,23),t.leaf if i%2 else white)
 	for i: int in 6:
 		var step: float = sin(beat*PI+i*PI)
 		var x: float = 130+i*204
@@ -93,16 +93,16 @@ func _hub() -> void:
 	var base: ThemeConfig = t
 	if tab!=0 and not ids.is_empty():
 		palette(roster[ids[0]].theme)
-		draw_rect(Rect2(0,0,1280,720),t.background)
+		paint_rect(Rect2(0,0,1280,720),t.background)
 		if tab==1:
 			for i: int in 29:
-				draw_line(Vector2(i*46,0),Vector2(i*46,720),t.leaf,1)
-				draw_line(Vector2(0,i*46),Vector2(1280,i*46),t.leaf,1)
+				paint_line(Vector2(i*46,0),Vector2(i*46,720),t.leaf,1)
+				paint_line(Vector2(0,i*46),Vector2(1280,i*46),t.leaf,1)
 			poly([Vector2(0,431),Vector2(0,619),Vector2(1280,274),Vector2(1280,86)],t.primary)
 		else:
 			for i: int in 110:
 				var p: Vector2 = Vector2.from_angle(i*.93+beat*.022)
-				draw_line(Vector2(640,370)+p*320,Vector2(640,370)+p*945,Color(ink,.11),1+i%3,true)
+				paint_line(Vector2(640,370)+p*320,Vector2(640,370)+p*945,Color(ink,.11),1+i%3,true)
 	for j: int in 3:
 		var button: PaperMenu.Choice = choices[ids.size()+j]
 		var active: bool = j==tab
@@ -174,8 +174,8 @@ func _poster(i: int,item: StageConfig) -> void:
 	var c: Color = t.accent if i==0 else t.primary
 	var cover: Texture2D = item.characters[0].portrait
 	if tab==1:
-		draw_rect(Rect2(-268,-234,536,468),c if focus==i else white)
-		draw_rect(Rect2(-260,-226,520,452),ink)
+		paint_rect(Rect2(-268,-234,536,468),c if focus==i else white)
+		paint_rect(Rect2(-260,-226,520,452),ink)
 		move(0,-47,beat*.057*(-1 if i else 1))
 		if cover:
 			image(cover,0,0,288,288)
@@ -183,32 +183,32 @@ func _poster(i: int,item: StageConfig) -> void:
 			for j: int in 8:
 				move(0,0,j*.077)
 				var r: float = 145-j*13+pulse*5
-				draw_polyline([Vector2(0,-r),Vector2(.96*r,.74*r),Vector2(-.96*r,.74*r),Vector2(0,-r)],c,9,true)
+				paint_polyline([Vector2(0,-r),Vector2(.96*r,.74*r),Vector2(-.96*r,.74*r),Vector2(0,-r)],c,9,true)
 				back()
 		else:
 			for j: int in 8:
 				move(0,0,-.39)
-				draw_rect(Rect2(-134+j*19,-130,10,250),t.sky_detail)
+				paint_rect(Rect2(-134+j*19,-130,10,250),t.sky_detail)
 				back()
-			draw_rect(Rect2(-67,-132,134,264),c)
+			paint_rect(Rect2(-67,-132,134,264),c)
 			poly([Vector2(-67,-132),Vector2(67,132),Vector2(-67,132)],t.wood_shadow)
 			poly([Vector2(-87,0),Vector2(0,-73),Vector2(87,0),Vector2(0,73)],ink)
 			oval(0,0,27,27,t.accent)
 		back()
 		label("0%d"%(ids[i]+1),-196,-164,74,white)
 		label(item.title.to_upper(),0,108,55,c)
-		draw_rect(Rect2(-236,155,472,52),c)
+		paint_rect(Rect2(-236,155,472,52),c)
 		label("%d BPM    /    %s    /    %s"%[item.bpm,item.mood.to_upper(),_record(item)],0,180,22,ink)
 	else:
 		move(0,0,(-.017 if i==0 else .019)+.007*sway)
-		draw_rect(Rect2(-251,-222,520,467),Color(ink,.3))
-		draw_rect(Rect2(-262,-233,520,465),white)
-		draw_rect(Rect2(-250,-221,496,441),t.primary if focus==i else ink,false,4)
+		paint_rect(Rect2(-251,-222,520,467),Color(ink,.3))
+		paint_rect(Rect2(-262,-233,520,465),white)
+		paint_rect(Rect2(-250,-221,496,441),t.primary if focus==i else ink,false,4)
 		oval(44,-88,87,87,t.primary)
 		for j: int in 76:
 			var d: Vector2 = Vector2.from_angle(j*.082+beat*.18)
 			var p: Vector2 = Vector2(-13,-59)+d*(116+sin(j*49)*4)
-			draw_line(p,p+d.orthogonal()*14,ink,5+17*absf(sin(j*.044)),true)
+			paint_line(p,p+d.orthogonal()*14,ink,5+17*absf(sin(j*.044)),true)
 			if j%5==0:
 				oval(p.x+18,p.y+15,4,5,ink)
 		if cover:
@@ -223,7 +223,7 @@ func _poster(i: int,item: StageConfig) -> void:
 				poly([Vector2(-61,-20),Vector2(0,6),Vector2(51,-37),Vector2(10,31)],ink)
 				poly([Vector2(-11,7),Vector2(0,6),Vector2(51,-37)],white)
 			back()
-		draw_rect(Rect2(-225,-198,67,64),t.primary)
+		paint_rect(Rect2(-225,-198,67,64),t.primary)
 		label(str(ids[i]+1),-193,-173,34,white)
 		label(item.title,0,98,38,ink)
 		label("%d BPM    ·    %s    ·    %s"%[item.bpm,item.mood,_record(item)],0,175,21,t.primary)

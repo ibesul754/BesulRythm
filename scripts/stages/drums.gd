@@ -1,9 +1,9 @@
 extends StageView
 
-func _draw() -> void:
+func illustrate() -> void:
 	if not judge:
 		return
-	draw_rect(Rect2(-35,-35,1350,790),t.background)
+	paint_rect(Rect2(-35,-35,1350,790),t.background)
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
@@ -13,7 +13,7 @@ func _draw() -> void:
 		for i: int in 3:
 			var y: int = 201+i*63
 			var w: int = 78+34*i
-			draw_rect(Rect2(640-w,y,2*w,78),t.wood_shadow)
+			paint_rect(Rect2(640-w,y,2*w,78),t.wood_shadow)
 			for j: int in 5:
 				box(640+(j-2)*w*.33,y+40,14,25,3,t.accent)
 			poly([Vector2(603,y-47),Vector2(677,y-47),Vector2(640+w+56,y+9),Vector2(584-w,y+9)],t.leaf,6)
@@ -24,7 +24,7 @@ func _draw() -> void:
 			for i: int in 69:
 				var a: float = 99+16*sin(i*.0975+beat*1.4)
 				var x: float = 526-i*3
-				draw_line(Vector2(x,a),Vector2(x,a+97-absf(i-34)),t.primary,4)
+				paint_line(Vector2(x,a),Vector2(x,a+97-absf(i-34)),t.primary,4)
 			star(419,142+12*sway,24,white)
 			back()
 	if t.midground:

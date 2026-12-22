@@ -1,5 +1,5 @@
 class_name Paper
-extends Node2D
+extends PaperSurface
 
 var t: ThemeConfig
 var f: Font
@@ -16,35 +16,47 @@ func palette(theme: ThemeConfig) -> void:
 func move(x: float, y: float, angle: float = 0, sx: float = 1, sy: float = 1) -> void:
 	var local: Transform2D = Transform2D(angle, Vector2(sx,sy), 0, Vector2(x,y))
 	_stack.append(_stack.back() * local)
-	draw_set_transform_matrix(_stack.back())
+	paint_transform(_stack.back())
 
 func back() -> void:
 	_stack.pop_back()
-	draw_set_transform_matrix(_stack.back())
+	paint_transform(_stack.back())
 
 func poly(points: PackedVector2Array, color: Color, edge: float = 0) -> void:
+	if canvas:
+		path_command(6,points,color,edge,ink)
+		return
 	draw_colored_polygon(points, color)
 	if edge > 0:
 		var path: PackedVector2Array = points.duplicate()
 		path.append(path[0])
-		draw_polyline(path, ink, edge, true)
+		paint_polyline(path, ink, edge, true)
 
 func oval(x: float, y: float, rx: float, ry: float, color: Color, edge: float = 0) -> void:
+	if canvas:
+		command(7,color,[x,y,rx,ry,edge,ink.to_rgba32()>>8])
+		return
 	move(x,y,0,1,ry/rx)
-	draw_circle(Vector2.ZERO,rx,color,true,-1,true)
+	paint_circle(Vector2.ZERO,rx,color,true,-1,true)
 	if edge > 0:
-		draw_circle(Vector2.ZERO,rx,ink,false,edge,true)
+		paint_circle(Vector2.ZERO,rx,ink,false,edge,true)
 	back()
 
 func stroke(a: Vector2, b: Vector2, w: float, color: Color) -> void:
-	draw_line(a,b,color,w,true)
-	draw_circle(a,w*.5,color,true,-1,true)
-	draw_circle(b,w*.5,color,true,-1,true)
+	if canvas:
+		command(2,color,[a.x,a.y,b.x,b.y,w,-1])
+		return
+	paint_line(a,b,color,w,true)
+	paint_circle(a,w*.5,color,true,-1,true)
+	paint_circle(b,w*.5,color,true,-1,true)
 
 func arc(x: float,y: float,r: float,start: float,stop: float,c: Color,w: float) -> void:
-	draw_arc(Vector2(x,y),r,start,stop,28,c,w,true)
+	paint_arc(Vector2(x,y),r,start,stop,28,c,w,true)
 
 func box(x: float, y: float, w: float, h: float, r: float, color: Color, edge: int = 0) -> void:
+	if canvas:
+		command(8,color,[x-w/2,y-h/2,w,h,r,edge,ink.to_rgba32()>>8])
+		return
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.set_corner_radius_all(roundi(r))
 	style.set_border_width_all(edge)
@@ -55,6 +67,12 @@ func box(x: float, y: float, w: float, h: float, r: float, color: Color, edge: i
 
 func label(s: String, x: float, y: float, size: int, c: Color, outline: int = 0,
 		border: Color = Color.TRANSPARENT) -> void:
+	if canvas:
+		var family: int = register_font(f)
+		var stroke_color: Color = ink if border.a==0 else border
+		command(9,c,[x,y,size,outline,stroke_color.to_rgba32()>>8,family])
+		strings.append(s)
+		return
 	var p: Vector2 = Vector2(-f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2+x,
 			y+(f.get_ascent(size)-f.get_descent(size))/2).round()
 	if outline > 0:
@@ -62,7 +80,7 @@ func label(s: String, x: float, y: float, size: int, c: Color, outline: int = 0,
 	draw_string(f,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c)
 
 func image(tex: Texture2D,x: float,y: float,w: float,h: float) -> void:
-	draw_texture_rect(tex,Rect2(x-w/2,y-h/2,w,h),false)
+	paint_texture_rect(tex,Rect2(x-w/2,y-h/2,w,h),false)
 
 func star(x: float, y: float, r: float, color: Color, turn: float = 0.0) -> void:
 	move(x,y,turn,r,r)

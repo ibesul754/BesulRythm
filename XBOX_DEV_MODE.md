@@ -4,6 +4,12 @@ This is a Windows build kit for a personal sideload. Godot 4.7.2 exports a singl
 
 **Verification boundary** — The project, game data pack, controller simulation, XML, PowerShell preflight and desktop Compatibility renderer were checked on Linux. A Windows SDK build and a test on your Xbox are still required. WebView2 availability, WebGL 2 acceleration, audio startup and latency depend on the console OS. Keep the original music licensed for your intended use.
 
+## Xbox 1.1 performance path
+
+The Web preset packages two browser adapters. GDScript still owns the game, controller mapping, drawing commands and judgment. PaperSurface sends one display list to Canvas 2D per frame. The small transparent WebGL canvas handles Godot input. Art is presented at 768×432, with a 640×360 fallback on slow devices, upscaled inside the 16:9 TV layout. Web Audio schedules decoded music and effects on the audio device clock. The original Godot rendering and mixer paths remain active on Android and desktop.
+
+For diagnostics press Y during Prism Riot! or Monolith Zero! to show FPS and song time. On a cold launch hold LB to use the system compositor instead of requesting software compositing. This is useful if the WebView2 runtime has display issues. Calibrate again after changing audio or video setup.
+
 ## 1. Prepare Windows
 
 1. Extract the complete project to a short local path such as `C:\Games\BeatParade`. Keep the hidden `.gdignore` in `xbox_uwp`.
@@ -64,8 +70,8 @@ The default development identity is `BeatParade.Dev` with publisher `CN=Beat Par
 | 10–11 · Tap & Flow | Aim with the left stick. **A / X / LB / RB** strikes. Hold through sliders for assisted tracing. Aim at either twin and strike **X+A** or **LB+RB** together. |
 | 12 · HEIST GROOVE! | **A** taps. Hold **RT** and release at the arrow. Press **X** or **RB** twice in rhythm. **LT+RT** or **LB+RB** slams. **Y** mutes or restores foley. Touch pads return on pointer input. |
 
-- **Calibration** — Enable the TV's low-latency picture mode. Select **Calibrate Audio** and press **A** with ten clicks. The median correction applies across all stages. Settings adjusts it in 5 ms increments within ±500 ms. Recalibrate after changing HDMI, TV or soundbar routing. The conductor uses mixer playback position, elapsed time since mix, output latency and both offsets. A browser cannot measure downstream display and soundbar processing.
-- **Display** — The 1280×720 logical canvas scales to 1920×1080 at 16:9. A 5% safe area leaves 96 horizontal and 54 vertical pixels per edge at 1080p. Change `parade/tv_margin`, `parade/cursor_speed` and `parade/cursor_snap` in `project.godot`. Controller use activates the inset on desktop too. Pointer coordinates stay aligned.
+- **Calibration** — Enable the TV's low-latency picture mode. Select **Calibrate Audio** and press **A** with ten clicks. The median correction applies across all stages. Settings adjusts it in 5 ms increments within ±500 ms. Recalibrate after changing HDMI, TV or soundbar routing. The conductor reads Web Audio playback time on Xbox and mixer playback position plus time since mix on native targets. It applies output latency and both offsets. A browser cannot measure downstream display and soundbar processing.
+- **Display** — The 1280×720 logical layout scales to a 16:9 display. A 5% safe area leaves 96 horizontal and 54 vertical pixels per edge at 1080p. Change `parade/tv_margin`, `parade/cursor_speed` and `parade/cursor_snap` in `project.godot`. Controller use activates the inset on desktop too. Pointer coordinates stay aligned.
 - **Resources** — The Web preset's data pack is about 46 MiB before the WebAssembly engine. Songs load on selection and the game releases the previous stage's song. WebView2, the WebAssembly heap, decoded audio and GPU buffers add memory beyond the pack. Measure memory and frame pacing in Device Portal on stages 9, 11 and 12. Test both fresh launch and repeated retries.
 - **Host** — The package uses the local origin `https://beatparade.example/`, mapped to `www`. It uses the first Windows.Gaming.Input gamepad and sends both triggers in one reading. The browser gamepad path is suppressed while the bridge is active. No server is required on the PC. If the WebGL 2 context or audio is unavailable, test the same files in Edge, confirm WebView2 on the target OS and check the portal logs. A Windows desktop EXE cannot be sideloaded onto Xbox.
 

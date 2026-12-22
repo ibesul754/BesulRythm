@@ -27,11 +27,11 @@ func sky() -> void:
 		box(i*46,476,21,14 if i%4 else 31,6,t.accent if i%4==floori(beat)%4 else t.wood_shadow)
 
 func setting() -> void:
-	draw_rect(Rect2(-20,505,1320,250),t.wood)
+	paint_rect(Rect2(-20,505,1320,250),t.wood)
 	for i: int in range(-5,6):
-		draw_line(Vector2(640+i*143,505),Vector2(640+i*202,730),t.wood_shadow,4,true)
+		paint_line(Vector2(640+i*143,505),Vector2(640+i*202,730),t.wood_shadow,4,true)
 	for y: int in [575,634]:
-		draw_line(Vector2(-20,y),Vector2(1310,y),t.wood_shadow,4,true)
+		paint_line(Vector2(-20,y),Vector2(1310,y),t.wood_shadow,4,true)
 
 func perform() -> void:
 	var push: float = hit*151

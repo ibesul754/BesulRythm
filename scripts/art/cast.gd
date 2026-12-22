@@ -14,7 +14,7 @@ func portrait(item: StageConfig, x: float, y: float, k: float, tilt: float = 0) 
 	if art:
 		var size: Vector2 = art.get_size()
 		size *= 196.0/maxf(size.x,size.y)
-		draw_texture_rect(art,Rect2(-size*.5,size),false,actor.tint)
+		paint_texture_rect(art,Rect2(-size*.5,size),false,actor.tint)
 	else:
 		face(actor.rig,"idle")
 	back()
@@ -83,7 +83,7 @@ func face(rig: String,state: String) -> void:
 				oval(-19,-72,79,35,t.leaf,6)
 				box(-1,-51,172,20,10,t.leaf,5)
 				box(-6,-80,43,26,5,white,4)
-				draw_polyline([Vector2(-26,-90),Vector2(-6,-77),Vector2(14,-90)],ink,3,true)
+				paint_polyline([Vector2(-26,-90),Vector2(-6,-77),Vector2(14,-90)],ink,3,true)
 			else:
 				box(0,-48,190,30,14,t.primary,5)
 				oval(0,-48,22,22,white,4)

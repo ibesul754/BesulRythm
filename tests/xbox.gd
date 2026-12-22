@@ -96,6 +96,7 @@ func navigation() -> void:
 	tap(JOY_BUTTON_A)
 	check(game.screen==game.Screen.CALIBRATE,"left from play to calibration")
 	clock.pause(true)
+	clock._set_time(0.0)
 	for i: int in game.stage.calibration_taps:
 		clock._set_time((i+1)*.5+.04)
 		tap(JOY_BUTTON_A)
@@ -133,6 +134,7 @@ func start(index: int) -> void:
 	game.stage = game.roster[index]
 	game._play()
 	clock.pause(true)
+	clock._set_time(0.0)
 	check(game.view.gamepad,"controller HUD "+str(index+1))
 
 func seek(seconds: float) -> void:
@@ -184,6 +186,25 @@ func arena(index: int) -> void:
 	check(game.view.arena.dash_at==clock.song_beat,"dash")
 	button(JOY_BUTTON_DPAD_UP,false)
 	button(JOY_BUTTON_DPAD_RIGHT,false)
+	start(index)
+	var arena_state: ArenaState = game.view.arena
+	var origin: Vector2 = arena_state.hero
+	# Simulate native host packets received between two presentation frames.
+	game.bridge.read([0,1,0,0,0])
+	seek(.08)
+	game.bridge.read([0,0,0,0,0])
+	check(arena_state.hero.x>origin.x+20,"stick motion between frames")
+	game.bridge.read([64+4,0,0,0,0])
+	check(arena_state.dash_vector==Vector2.UP,"same-frame D-pad and A dash")
+	seek(.19)
+	game.bridge.read([0,0,0,0,0])
+	check(arena_state.hero.y<origin.y-80,"dash changes position")
+	seek(1.25)
+	game.bridge.read([256,0,0,0,.9])
+	check(arena_state.dash_vector==Vector2.LEFT,"same-frame D-pad and RT dash")
+	game.bridge.read([0,0,0,0,0])
+	tap(JOY_BUTTON_Y)
+	check(game.view.show_fps,"Y enables performance readout")
 
 func flow(index: int) -> void:
 	start(index)

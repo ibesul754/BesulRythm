@@ -28,8 +28,6 @@ namespace BeatParade
             ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.FullScreen;
             // The package contains only trusted local content. A controller press
             // alone does not count as a DOM gesture for Web Audio.
-            Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-                "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling");
             Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF1F1D24");
             poll.Tick += PollController;
         }
@@ -54,6 +52,14 @@ namespace BeatParade
             SystemNavigationManager.GetForCurrentView().BackRequested += (s, e) => e.Handled = true;
             try
             {
+                // Software GL compositing can dominate the entire frame on Xbox.
+                // Hold LB on cold launch to try the system compositor instead.
+                var pads = Gamepad.Gamepads;
+                bool systemCompositor = pads.Count > 0 &&
+                    (pads[0].GetCurrentReading().Buttons & GamepadButtons.LeftShoulder) != 0;
+                Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                    "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling" +
+                    (systemCompositor ? "" : " --disable-gpu-compositing"));
                 browser = new WebView2();
                 await browser.EnsureCoreWebView2Async();
                 var core = browser.CoreWebView2;
@@ -124,8 +130,11 @@ namespace BeatParade
             var p = pads.Count == 0 ? default(GamepadReading) : pads[0].GetCurrentReading();
             // Windows left Y points up. Godot positive Y points down. Keep both
             // triggers in one packet so simultaneous slams share one sample.
+            // Suppress noise at rest without dropping button edges or diagonals.
+            bool idle = p.LeftThumbstickX * p.LeftThumbstickX + p.LeftThumbstickY * p.LeftThumbstickY < .0225;
             var packet = string.Format(CultureInfo.InvariantCulture, "[{0},{1:F3},{2:F3},{3:F3},{4:F3}]",
-                (uint)p.Buttons, p.LeftThumbstickX, -p.LeftThumbstickY, p.LeftTrigger, p.RightTrigger);
+                (uint)p.Buttons, idle ? 0 : p.LeftThumbstickX, idle ? 0 : -p.LeftThumbstickY,
+                p.LeftTrigger < .1 ? 0 : p.LeftTrigger, p.RightTrigger < .1 ? 0 : p.RightTrigger);
             if (previous == packet) return;
             browser.CoreWebView2.PostWebMessageAsJson(packet);
             previous = packet;

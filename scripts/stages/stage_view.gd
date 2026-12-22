@@ -2,6 +2,7 @@ class_name StageView
 extends ParadeCast
 
 var gamepad: bool = false
+var show_fps: bool = false
 
 var calls: Array[float] = []
 var config: StageConfig
@@ -58,8 +59,8 @@ func animate(next_call: float, next_note: float, caller_time: float, hit_time: f
 		pose = "celebrate"
 	queue_redraw()
 
-func _draw() -> void:
-	draw_rect(Rect2(-32,-32,1344,784),t.background)
+func illustrate() -> void:
+	paint_rect(Rect2(-32,-32,1344,784),t.background)
 	if t.background_texture:
 		image(t.background_texture,640,360,1304+pulse*7,744+pulse*4)
 	else:
@@ -95,7 +96,7 @@ func actor(index: int,x: float,y: float,k: float,angle: float = 0.0,player: bool
 	move(x,y,angle,k*(1+squash),k*(1-squash))
 	if texture:
 		var size: Vector2 = texture.get_size()*who.sprite_scale
-		draw_texture_rect(texture,Rect2(who.anchor_offset-size*.5,size),false,who.tint)
+		paint_texture_rect(texture,Rect2(who.anchor_offset-size*.5,size),false,who.tint)
 	else:
 		face(who.rig,state)
 	back()
@@ -143,7 +144,7 @@ func override_actor(index: int,state: String,at: Vector2,size: Vector2) -> bool:
 	if not art:
 		return false
 	var extent: Vector2 = size*who.sprite_scale
-	draw_texture_rect(art,Rect2(at+who.anchor_offset-extent*.5,extent),false,who.tint)
+	paint_texture_rect(art,Rect2(at+who.anchor_offset-extent*.5,extent),false,who.tint)
 	return true
 
 var pads: HeistControls
