@@ -53,12 +53,15 @@ func validate_files() -> void:
 	var stack: Array[String] = []
 	var families: Array[String] = []
 	var identity: bool = false
+	var phone_identity: bool = false
 	var result: Error = xml.read()
 	while result==OK:
 		if xml.get_node_type()==XMLParser.NODE_ELEMENT:
 			var name: String = xml.get_node_name()
 			if name=="Identity":
 				identity = xml.get_named_attribute_value("ProcessorArchitecture")=="x64"
+			if name=="mp:PhoneIdentity":
+				phone_identity = xml.get_named_attribute_value("PhoneProductId").length()==36 and xml.get_named_attribute_value("PhonePublisherId").length()==36
 			if name=="TargetDeviceFamily":
 				families.append(xml.get_named_attribute_value("Name"))
 			if not xml.is_empty():
@@ -67,6 +70,7 @@ func validate_files() -> void:
 			check(not stack.is_empty() and stack.pop_back()==xml.get_node_name(),"manifest element closes")
 		result = xml.read()
 	check(result==ERR_FILE_EOF and stack.is_empty() and identity,"well-formed x64 manifest")
+	check(phone_identity,"UWP phone identity metadata for MSBuild APPX1673")
 	check("Windows.Universal" in families and "Windows.Xbox" in families,"device families")
 	var preset: ConfigFile = ConfigFile.new()
 	check(preset.load("res://export_presets.cfg")==OK and preset.get_value("preset.0","platform")=="Web","Web preset")
