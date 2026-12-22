@@ -1,0 +1,29 @@
+name: Publish signed Xbox preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-xbox-preview.yml']
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Promote the verified Xbox package without rebuilding or changing its key
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/artifacts/17580453898/zip" > Beat-Parade-Xbox.zip
+          echo '91ed8c6e20e8649332b804b39ba7bf10af1a6c7ace65ab34d52701262b6cdc03  Beat-Parade-Xbox.zip' | sha256sum --check
+          unzip -tq Beat-Parade-Xbox.zip
+          gh release create xbox-preview-2 Beat-Parade-Xbox.zip --repo "$REPO" --target de50db8beb5f49d77d20ce4209d023ab29faa665 --prerelease \
+            --title "BEAT PARADE! — Xbox Performance 1.1" \
+            --notes "Improves rendering and audio playback, fixes movement and dash in both Dodge & Pulse stages. Press Y there to check FPS. Download Beat-Parade-Xbox.zip and extract it on your phone. Use Xbox Device Portal to install BeatParade.appx with the included x64 dependencies. See INSTALL.txt in the ZIP for details. This is a self-signed development build. Windows packaging passed. Physical Xbox testing is pending."
