@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Mochi Mambo!"
+config/name="BEAT PARADE!"
 config/icon="res://assets/sprites/icon.svg"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
@@ -25,5 +25,6 @@ pointing/emulate_mouse_from_touch=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 
-[mambo]
-stage_path="res://beatmaps/stage_01.json"
+[parade]
+stages=PackedStringArray("res://beatmaps/stage_01.json", "res://beatmaps/stage_02.json", "res://beatmaps/stage_03.json", "res://beatmaps/stage_04.json", "res://beatmaps/stage_05.json", "res://beatmaps/stage_06.json", "res://beatmaps/stage_07.json", "res://beatmaps/stage_08.json", "res://beatmaps/stage_09.json", "res://beatmaps/stage_10.json", "res://beatmaps/stage_11.json", "res://beatmaps/stage_12_custom.json")
+theme="res://resources/themes/parade.tres"

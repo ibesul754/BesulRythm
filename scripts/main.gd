@@ -1,11 +1,26 @@
 extends PaperMenu
 
-enum Screen { TITLE, PLAY, PAUSE, RESULTS, CALIBRATE, SAVED, SETTINGS }
+enum Screen { TITLE, SELECT, PLAY, PAUSE, RESULTS, CALIBRATE, SAVED, SETTINGS }
 
 @onready var world: Node2D = $Stage
-@onready var garden: Garden = $Stage/Garden
-@onready var caller: Bunny = $Stage/Caller
-@onready var bunny: Bunny = $Stage/Player
+@onready var lobby: StageSelect = $Lobby
+var tab: int = 0
+var visible_ids: Array[int] = []
+var pointer_pos: Vector2 = Vector2(640,360)
+var drag_id: int = -1
+var move_touch: int = -1
+var last_zap: float = -INF
+var paused_trace: bool = false
+var touch_origin: Vector2
+var touch_axis: Vector2
+var view: StageView
+var roster: Array[StageConfig] = []
+var home: ThemeConfig
+var current: int = 0
+var wipe: float = 0.0
+var holder: int = -1
+var pending_release: bool = false
+var next_kind: String = ""
 var stage: StageConfig
 var prefs: Preferences = Preferences.new()
 var judge: Judgment
@@ -24,13 +39,17 @@ var next_cue: float = INF
 
 func _ready() -> void:
 	Input.use_accumulated_input = false
-	stage = StageConfig.open(ProjectSettings.get_setting("mambo/stage_path","res://beatmaps/stage_01.json"))
+	for file: String in ProjectSettings.get_setting("parade/stages"):
+		roster.append(StageConfig.open(file))
+	stage = roster[0]
+	home = StageConfig.asset(ProjectSettings.get_setting("parade/theme")) as ThemeConfig
+	if not home:
+		home = ThemeConfig.new()
 	prefs.restore()
-	palette(stage.theme)
-	garden.palette(t)
-	caller.setup(stage,0)
-	bunny.setup(stage,1)
-	Conductor.lookahead_sec = stage.lookahead_ms*.001
+	lobby.palette(home)
+	lobby.roster = roster
+	lobby.prefs = prefs
+	lobby.choices = buttons
 	Conductor.event_triggered.connect(_schedule)
 	Conductor.event_due.connect(_due)
 	Conductor.song_finished.connect(_results)
@@ -43,12 +62,15 @@ func _volume() -> void:
 func _menu_music() -> void:
 	_volume()
 	Conductor.global_offset_sec = prefs.global_offset_ms*.001
-	Conductor.start(stage.menu,stage.menu_bpm,stage.beats_per_bar,true)
+	Conductor.start(roster[0].menu,roster[0].menu_bpm,4,true)
 	_reset_art()
 
 func _reset_art() -> void:
-	bunny.strike("",-INF)
-	caller.strike("",-INF)
+	holder = -1
+	pending_release = false
+	next_kind = ""
+	loud = false
+	feedback = ""
 	feedback_time = -INF
 	caller_time = -INF
 	next_cue = INF
@@ -56,26 +78,82 @@ func _reset_art() -> void:
 
 func _title() -> void:
 	screen = Screen.TITLE
+	palette(home)
 	_menu_music()
 	_layout()
 
+func _select() -> void:
+	if screen not in [Screen.TITLE,Screen.SELECT]:
+		_menu_music()
+	screen = Screen.SELECT
+	palette(home)
+	_layout()
+	selected = maxi(0,visible_ids.find(current))
+	keyboard = true
+
+func _launch(index: int) -> void:
+	current = index
+	stage = roster[index]
+	Conductor.sound(stage.sounds.perfect)
+	wipe = .001
+
 func _play() -> void:
 	screen = Screen.PLAY
+	palette(stage.theme)
+	if view:
+		view.free()
+	view = stage.scene.instantiate() as StageView
+	world.add_child(view)
+	view.setup(stage,roster)
+	Conductor.lookahead_sec = stage.lookahead_ms*.001
 	judge = Judgment.new()
 	judge.setup(stage.events,stage.bpm,stage.windows)
+	judge.sync_ms = stage.options.get("sync_ms",40.0)
+	judge.radius = stage.options.get("radius",50.0)
+	drag_id = -1
+	last_zap = -INF
+	paused_trace = false
+	move_touch = -1
+	touch_axis = Vector2.ZERO
+	pointer_pos = get_global_mouse_position()
+	view.bind(judge)
 	_volume()
 	Conductor.global_offset_sec = prefs.global_offset_ms*.001
-	Conductor.start(stage.music,stage.bpm,stage.beats_per_bar,false,stage.events,stage.offset_ms*.001)
+	var schedule: Array[Dictionary] = stage.events
+	if stage.mode=="arena":
+		schedule = stage.events.duplicate()
+		var warnings: Dictionary = {}
+		for attack: Dictionary in stage.events:
+			if attack.type=="hazard":
+				var when: float = maxf(0,attack.beat-attack.warn)
+				if not warnings.has(when):
+					warnings[when] = true
+					schedule.append({"type":"charge","beat":when})
+		schedule.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.beat<b.beat)
+	Conductor.start(stage.music,stage.bpm,stage.beats_per_bar,false,schedule,stage.offset_ms*.001)
 	_reset_art()
 	_layout()
 
 func _pause(paused: bool) -> void:
 	screen = Screen.PAUSE if paused else Screen.PLAY
 	Conductor.pause(paused)
+	if paused:
+		move_touch = -1
+		touch_axis = Vector2.ZERO
+	if not paused and paused_trace:
+		paused_trace = false
+		_trace(false)
+	if not paused and pending_release:
+		pending_release = false
+		_release(holder)
 	_layout()
 
 func _results() -> void:
-	judge.expire(INF)
+	judge.finish()
+	if stage.mode=="arena" and view.arena.hp>0:
+		judge.arena_cleared = judge.arena_total
+	prefs.record(stage.id,judge)
+	palette(stage.theme)
 	screen = Screen.RESULTS
 	_menu_music()
 	Conductor.sound(stage.sounds.cheer if judge.accuracy() >= 70 else stage.sounds.miss)
@@ -85,6 +163,7 @@ func _calibrate() -> void:
 	if screen != Screen.SAVED:
 		return_screen = screen
 	screen = Screen.CALIBRATE
+	palette(home)
 	samples.clear()
 	last_click = -1
 	Conductor.global_offset_sec = 0
@@ -103,7 +182,7 @@ func _calibrate() -> void:
 	_reset_art()
 	_layout()
 
-func _tap() -> void:
+func _tap(input_id: int = 0) -> void:
 	var now: float = Conductor.sample()
 	if screen == Screen.CALIBRATE:
 		var index: int = roundi(Conductor.song_beat)
@@ -111,7 +190,6 @@ func _tap() -> void:
 			return
 		last_click = index
 		samples.append((now-Conductor.beats_to_seconds(index))*1000.0)
-		bunny.strike("hit",now)
 		if samples.size() == stage.calibration_taps:
 			prefs.global_offset_ms = roundf(Preferences.correction(samples))
 			prefs.save()
@@ -123,51 +201,111 @@ func _tap() -> void:
 		if Conductor.song_beat < stage.count_in:
 			return
 		_expire(now)
-		_react(judge.tap(now))
+		var entry: Dictionary = judge.tap(now)
+		if entry.get("event",{}).get("type") == "hold_start":
+			holder = input_id
+		_react(entry)
+
+func _release(input_id: int) -> void:
+	if input_id!=holder or holder<0:
+		return
+	if screen==Screen.PAUSE:
+		pending_release = true
+	elif screen==Screen.PLAY:
+		holder = -1
+		var entry: Dictionary = judge.release(Conductor.sample())
+		if not entry.is_empty():
+			_react(entry)
 
 func _expire(now: float) -> void:
 	for entry: Dictionary in judge.expire(now):
 		_react(entry)
+	if judge.held.is_empty():
+		holder = -1
 
 func _react(entry: Dictionary) -> void:
+	if entry.is_empty():
+		return
+	view.last_event = entry.get("event",{})
 	feedback = entry.grade
 	feedback_time = Conductor.song_time_sec
 	loud = feedback == "perfect" and (entry.event.get("big",false) or judge.combo % maxi(1,t.accent_every) == 0)
-	var state: String = "hit" if feedback == "perfect" else ("miss" if feedback=="miss" else "good")
-	bunny.strike(state,feedback_time,loud)
-	Conductor.sound(stage.sounds[feedback])
+	var effect: String = feedback
+	var kind: String = entry.get("event",{}).get("type","")
+	if feedback!="miss" and kind.begins_with("hold"):
+		effect = "charge" if kind=="hold_start" else "release"
+	if feedback=="half":
+		effect = "early"
+	elif feedback!="miss" and kind in ["chord","twin"]:
+		effect = "chord"
+	elif feedback!="miss" and kind in ["left","right"]:
+		effect = kind
+	Conductor.sound(stage.sounds[effect])
 
 func _schedule(event: Dictionary) -> void:
-	if event.type == "hit":
+	if event.type=="charge":
+		Conductor.sound(stage.sounds.cue,1,Conductor.beats_to_seconds(event.beat))
 		return
-	var sound: AudioStream = stage.sounds.metronome if event.type == "count" else stage.sounds.cue
+	if event.type=="hazard":
+		if last_zap!=event.beat:
+			Conductor.sound(stage.sounds.zap,1,Conductor.beats_to_seconds(event.beat))
+			last_zap = event.beat
+		return
+	if event.type not in ["count","cue"]:
+		return
+	var sound: AudioStream = stage.sounds.metronome if event.type == "count" else stage.sounds[event.get("sound","cue")]
+	if event.has("hand"):
+		sound = stage.sounds[event.hand]
 	Conductor.sound(sound,event.get("pitch",1.0),Conductor.beats_to_seconds(event.beat))
 
 func _due(event: Dictionary) -> void:
 	if event.type == "cue":
+		view.cue_big = event.get("big", false)
 		caller_time = Conductor.beats_to_seconds(event.beat)
-		caller.strike("hit",caller_time,event.get("big",false))
+
 
 func _layout() -> void:
 	clear_buttons()
+	lobby.visible = screen not in [Screen.PLAY,Screen.PAUSE,Screen.RESULTS]
+	lobby.choosing = screen==Screen.SELECT
+	world.visible = not lobby.visible
 	intro = 0.0
 	match screen:
 		Screen.TITLE:
-			button("play","Play",640,385,290,82,t.primary,46,"play")
-			button("cal","Calibrate Audio",640,481,272,65,white,28,"audio")
-			button("settings","Settings",640,562,238,65,white,29,"settings")
+			button("play","Play",640,637,271,83,t.primary,46,"play")
+			button("cal","Calibrate Audio",331,637,286,67,white,28,"audio")
+			button("settings","Settings",930,637,243,67,white,30,"settings")
+		Screen.SELECT:
+			visible_ids.clear()
+			lobby.tab = tab
+			for i: int in roster.size():
+				if roster[i].category!=tab:
+					continue
+				var slot: int = visible_ids.size()
+				visible_ids.append(i)
+				if tab==0:
+					button("stage_"+str(i),"",181+(slot%4)*306,254+floori(slot/4.0)*282,284,253,white)
+				else:
+					button("stage_"+str(i),"",345+slot*590,392,542,477,white)
+			lobby.ids = visible_ids
+			for j: int in 3:
+				button("tab_"+str(j),"",340+j*328,62,316,69,white)
+			button("title","Title",85,61,128,52,white,24)
 		Screen.PLAY:
-			button("assist","Cue Assist  " + ("ON" if prefs.assist else "OFF"),1085,53,190,51,t.secondary if prefs.assist else white,23)
+			if stage.mode=="echo":
+				button("assist","Cue Assist  " + ("ON" if prefs.assist else "OFF"),1085,53,190,51,t.secondary if prefs.assist else white,23)
 			button("pause","",1225,53,55,55,white,24,"pause")
 		Screen.PAUSE:
 			button("resume","Resume",640,297,300,70,t.primary,37,"play")
 			button("retry","Restart",640,384,300,64,t.accent)
-			button("assist","Cue Assist  " + ("ON" if prefs.assist else "OFF"),640,466,300,64,t.secondary)
-			button("title","Title",640,548,300,64,white)
+			if stage.mode=="echo":
+				button("assist","Cue Assist  " + ("ON" if prefs.assist else "OFF"),640,466,300,64,t.secondary)
+			button("select","Stage Select",640,548 if stage.mode=="echo" else 471,300,64,white)
 		Screen.RESULTS:
-			button("retry","Retry",447,589,164,66,t.primary,32)
-			button("cal","Calibrate",640,589,190,66,t.accent,30)
-			button("title","Title",833,589,164,66,white)
+			button("retry","Retry",417,589,126,63,t.primary,27)
+			button("select","Stages",559,589,134,63,t.secondary,26)
+			button("cal","Calibrate",718,589,158,63,t.accent,26)
+			button("title","Title",865,589,110,63,white,26)
 		Screen.CALIBRATE:
 			button("back","Cancel",640,545,214,64,white)
 		Screen.SAVED:
@@ -181,8 +319,15 @@ func _layout() -> void:
 			button("title","Done",640,567,236,62,t.primary)
 
 func _action(id: String) -> void:
+	if id.begins_with("tab_"):
+		_change_tab(int(id.right(1)))
+		return
+	if id.begins_with("stage_"):
+		_launch(int(id.get_slice("_",1)))
+		return
 	match id:
-		"play","retry": _play()
+		"play","select": _select()
+		"retry": _play()
 		"cal": _calibrate()
 		"settings":
 			screen = Screen.SETTINGS
@@ -211,6 +356,24 @@ func _action(id: String) -> void:
 			prefs.save()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if wipe>0:
+		return
+	if screen==Screen.SELECT and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_Q,KEY_E,KEY_TAB]:
+			_change_tab(posmod(tab+(-1 if event.keycode==KEY_Q or event.shift_pressed else 1),3))
+			return
+		if event.keycode in [KEY_1,KEY_2,KEY_3]:
+			_change_tab(event.keycode-KEY_1)
+			return
+	if screen==Screen.PAUSE and drag_id!=-1:
+		if (event is InputEventKey and not event.pressed and event.keycode==drag_id) or (event is InputEventMouseButton and not event.pressed and -10-event.button_index==drag_id) or (event is InputEventScreenTouch and not event.pressed and event.index+100000==drag_id):
+			paused_trace = true
+			return
+	if screen==Screen.PLAY and stage.mode!="echo" and _arcade_input(event):
+		return
+	if event is InputEventKey and not event.pressed:
+		_release(event.keycode)
+		return
 	if event is InputEventMouseMotion:
 		hover(event.position)
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -219,49 +382,79 @@ func _unhandled_input(event: InputEvent) -> void:
 			match screen:
 				Screen.PLAY: _pause(true)
 				Screen.PAUSE: _pause(false)
+				Screen.RESULTS: _select()
 				Screen.CALIBRATE, Screen.SAVED: _action("back")
 				_: _title()
 		elif code == KEY_R and screen in [Screen.PLAY, Screen.PAUSE, Screen.RESULTS]:
 			_play()
-		elif code == KEY_A and screen in [Screen.PLAY, Screen.PAUSE, Screen.SETTINGS]:
+		elif code == KEY_A and (screen==Screen.SETTINGS or (stage.mode=="echo" and screen in [Screen.PLAY,Screen.PAUSE])):
 			_action("assist")
 		elif code in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER,KEY_Z,KEY_X]:
 			if screen in [Screen.PLAY,Screen.CALIBRATE]:
-				_tap()
+				_tap(code)
 			else:
-				_action(buttons[selected if keyboard and selected>=0 else 0].id)
+				_action(buttons[selected if (keyboard or screen==Screen.SELECT) and selected>=0 else 0].id)
 		elif code in [KEY_TAB,KEY_DOWN,KEY_RIGHT,KEY_UP,KEY_LEFT] and screen not in [Screen.PLAY,Screen.CALIBRATE]:
 			keyboard = true
 			var direction: int = -1 if code in [KEY_UP,KEY_LEFT] else 1
-			selected = posmod(selected+direction,buttons.size()) if selected>=0 else 0
+			if screen==Screen.SELECT and code!=KEY_TAB:
+				if code in [KEY_UP,KEY_DOWN]:
+					direction *= 4 if tab==0 else 1
+				selected = posmod(selected+direction,visible_ids.size()) if selected>=0 else 0
+			else:
+				selected = posmod(selected+direction,buttons.size()) if selected>=0 else 0
 	elif event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		hover(event.position)
+		var pointer: int = event.index+1 if event is InputEventScreenTouch else 0
 		if event.pressed:
 			pressed = selected
 			if selected < 0:
-				_tap()
+				_tap(pointer)
 		else:
+			_release(pointer)
 			var clicked: int = pressed
 			pressed = -1
 			if clicked >= 0 and clicked == selected:
 				_action(buttons[clicked].id)
 
 func _process(delta: float) -> void:
+	if wipe>0:
+		var previous: float = wipe
+		wipe += minf(delta,.05)*2.25
+		if previous<.5 and wipe>=.5:
+			_play()
+		if wipe>=1:
+			wipe = 0
+	if lobby.visible:
+		if screen==Screen.SELECT and selected!=lobby.focus and selected>=0:
+			if selected<visible_ids.size():
+				Conductor.sound(roster[visible_ids[selected]].sounds.cue,1.25)
+			elif buttons[selected].id.begins_with("tab_"):
+				for item: StageConfig in roster:
+					if item.category==selected-visible_ids.size():
+						Conductor.sound(item.sounds.cue,1.6)
+						break
+		lobby.focus = selected
+		lobby.intro = intro
+		lobby.queue_redraw()
 	animate_buttons(delta)
 	intro = minf(1,intro+delta*6)
 	var playing: bool = screen in [Screen.PLAY,Screen.PAUSE]
-	var title: bool = screen == Screen.TITLE
-	var scale_factor: float = 1.05 if playing else (.97 if title else .82)
-	caller.position = Vector2(276 if playing else (173 if title else 110),570)
-	bunny.position = Vector2(1280-caller.position.x,570)
-	caller.scale = Vector2.ONE*scale_factor
-	bunny.scale = caller.scale
 	var beat: float = Conductor.song_beat
 	var flash: float = 0
 	if playing:
 		if screen == Screen.PLAY:
+			if stage.mode=="arena":
+				view.arena.advance(beat,_axis())
+				if view.arena.hp<=0:
+					_results()
+					return
+			if stage.mode=="flow":
+				view.aim = pointer_pos
+				_trace(true)
 			_expire(Conductor.song_time_sec)
 		next_hit = INF
+		next_kind = ""
 		next_cue = INF
 		for event: Dictionary in stage.events:
 			if event.type == "cue" and event.beat > beat:
@@ -270,19 +463,23 @@ func _process(delta: float) -> void:
 		for note: Dictionary in judge.notes:
 			if not note.done:
 				next_hit = maxf(0,note.event.beat-beat)
+				next_kind = note.event.type
 				break
 		flash = maxf(0,1-(Conductor.song_time_sec-feedback_time)/maxf(.01,t.camera_recovery_sec))
 		if feedback != "perfect":
 			flash *= .37
 		if loud:
 			flash *= 1.7
-	garden.lanterns = not playing
-	garden.energy = playing and judge.combo >= t.energy_combo
-	var party: bool = screen == Screen.RESULTS and judge.accuracy()>=70
-	caller.animate(next_cue,party)
-	bunny.animate(next_hit,party)
-	garden.queue_redraw()
+	if world.visible:
+		var party: bool = screen==Screen.RESULTS and judge.accuracy()>=70
+		view.animate(next_cue,next_hit,caller_time,feedback_time,feedback,not judge.held.is_empty(),judge.combo,party,loud)
 	var punch: float = flash*t.camera_shake
+	if playing and stage.mode=="arena":
+		punch = pow(1-fposmod(maxf(0,beat),8)/8,45)*3.1*t.camera_shake
+	if stage.mode=="flow":
+		punch = 0
+	if playing and Conductor.song_beat>=stage.count_in:
+		punch += t.beat_punch*pow(1-Conductor.beat_phase,4)*t.camera_shake
 	world.scale = Vector2.ONE*(1+.009*punch)
 	world.position = Vector2(640,360)*(1-world.scale.x)+Vector2(0,4*punch*cos(flash*9))
 	queue_redraw()
@@ -290,19 +487,24 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var pulse: float = pow(1-Conductor.beat_phase,3.0)*t.beat_pulse
 	match screen:
-		Screen.TITLE: _logo(pulse)
-		Screen.PLAY: _hud(pulse)
+		Screen.TITLE,Screen.SELECT: pass
+		Screen.PLAY:
+			if stage.mode=="echo":
+				_hud(pulse)
 		_:
 			draw_rect(Rect2(0,0,1280,720),Color(ink,.29))
 			var h: float = 580 if screen == Screen.RESULTS else 548
 			var w: float = 670 if screen == Screen.RESULTS else 610
 			if t.panel:
 				image(t.panel,640,360,w,h)
+			elif world.visible and stage.mode in ["arena","flow","vault"]:
+				_folio(w,h)
 			else:
 				box(640,372,w,h,54,ink)
-				box(640,360,w,h,54,t.background,7)
-			for x: int in [391,889]:
-				star(x,148,14+pulse*3,t.primary)
+				box(640,360,w,h,54,t.background if t.background.get_luminance()>.4 else white,7)
+			if not world.visible or stage.mode in ["echo","drums"]:
+				for x: int in [391,889]:
+					star(x,148,14+pulse*3,t.primary)
 			match screen:
 				Screen.PAUSE:
 					label("Paused",640,181,76,t.accent,9)
@@ -314,39 +516,71 @@ func _draw() -> void:
 						label(["%d%%"%prefs.music,"%d%%"%prefs.effects,"%+d ms"%prefs.global_offset_ms][i],787,241+i*79,27,ink)
 				Screen.CALIBRATE, Screen.SAVED: _calibration(pulse)
 				Screen.RESULTS: _score(pulse)
-	draw_buttons()
+	var skin: String = stage.mode if world.visible else "echo"
+	if screen==Screen.SELECT and tab!=0:
+		palette(roster[visible_ids[0]].theme)
+		skin = roster[visible_ids[0]].mode
+	draw_buttons(skin)
+	if screen==Screen.SELECT:
+		palette(home)
+	if wipe>0:
+		_transition()
 
-func _logo(pulse: float) -> void:
-	var bounce: float = 1+pulse*.039
-	move(640,180,-.048+.009*sin(PI*Conductor.song_beat),bounce,1-pulse*.025)
-	if t.logo:
-		image(t.logo,0,0,600,306)
+func _folio(w: float,h: float) -> void:
+	var bounds: Rect2 = Rect2(640-w/2,360-h/2,w,h)
+	draw_rect(Rect2(bounds.position+Vector2(10,13),bounds.size),ink)
+	draw_rect(bounds,white)
+	match stage.mode:
+		"arena":
+			draw_rect(bounds,ink,false,7)
+			for i: int in 18:
+				var x: float = bounds.position.x+23+i*30
+				poly([Vector2(x,360-h/2+10),Vector2(x+12,360-h/2+10),Vector2(x+2,360-h/2+25),Vector2(x-10,360-h/2+25)],t.primary)
+		"flow":
+			draw_rect(bounds.grow(-12),ink,false,3)
+			for i: int in 9:
+				var p: Vector2 = bounds.position+Vector2(31+i*14,29+(i*13)%17)
+				draw_circle(p,1+i%6,t.primary)
+		"vault":
+			for k: int in [5,13,19]:
+				draw_rect(bounds.grow(-k),t.leaf,false,2)
+			for p: Vector2 in [bounds.position,bounds.end,Vector2(bounds.position.x,bounds.end.y),Vector2(bounds.end.x,bounds.position.y)]:
+				oval(p.x,p.y,26,26,t.accent,4)
+				star(p.x,p.y,16,ink)
+
+func _transition() -> void:
+	var previous: ThemeConfig = t
+	palette(stage.theme)
+	var u: float = smoothstep(0,1,wipe)
+	if stage.mode=="arena":
+		move(640+(u-.5)*3700,360,-.3)
+		draw_rect(Rect2(-835,-911,1670,1822),ink)
+		for j: int in 5:
+			draw_rect(Rect2(-831+38*j,-911,21,1822),t.primary)
+		draw_rect(Rect2(-564,-78,1128,156),t.accent)
+		label(stage.title.to_upper(),0,-6,93,ink)
+		back()
+	elif stage.mode=="flow":
+		move(640+(u-.5)*3570,360,-.09)
+		for j: int in 81:
+			var y: int = j*12-480
+			draw_line(Vector2(-802+sin(j*52)*38,y),Vector2(793+sin(j*14)*35,y+12),ink,17)
+		label(stage.title,0,-7,76,white)
+		draw_rect(Rect2(-72,87,144,9),t.primary)
+		back()
+	elif stage.mode=="vault":
+		var radius: float = 860*sin(wipe*PI)
+		oval(640,360,radius,radius,ink)
+		for j: int in 11:
+			arc(640,360,radius-j*6 if radius>j*6 else 1,0,TAU,t.accent,2)
+		if radius>461:
+			label(stage.title,640,354,69,t.accent)
 	else:
-		var parts: PackedStringArray = stage.title.to_upper().split(" ",false,1)
-		for row: int in parts.size():
-			var s: String = parts[row]
-			var fs: int = 151 if row==0 else 146
-			var length: float = f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
-			var k: float = minf(1,568/maxf(1,length))
-			move(0,(row*119-68 if parts.size()>1 else -20),0,k,1)
-			label(s,0,11,fs,ink,31,white)
-			label(s,0,-3,fs,ink,32,white)
-			label(s,0,10,fs,ink,19)
-			label(s,0,0,fs,t.wood_shadow,17)
-			label(s,0,-6,fs,t.primary if row==0 else t.accent,10)
-			back()
-	back()
-	for side: int in [-1,1]:
-		move(640,0,0,side,1)
-		star(300,109,22+pulse*6,t.leaf,.12)
-		star(349,153,14+pulse*2,t.primary)
-		move(371,73+pulse*8,-.3)
-		oval(0,0,14,10,ink)
-		stroke(Vector2(10,-1),Vector2(10,-42),7,ink)
-		stroke(Vector2(10,-42),Vector2(30,-24),9,ink)
-		back()
-		back()
-	_footer("Space  /  Enter  /  Tap to play")
+		var x: float = smoothstep(0,1,wipe)*3100-1530
+		box(x+621,360,1550,1130,425,ink)
+		box(x+621,360,1490,1090,405,home.accent)
+		label(stage.title,x+621,355,81,home.paper,18)
+	palette(previous)
 
 func _footer(message: String) -> void:
 	box(640,683,maxf(364,f.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x+48),45,24,ink)
@@ -359,14 +593,22 @@ func _hud(pulse: float) -> void:
 	var count: bool = beat < stage.count_in
 	var listening: bool = _is_call(beat)
 	box(145,55,186,55,28,ink)
-	label("%d  COMBO" % judge.combo,145,53,29,t.accent if garden.energy else white)
+	label("%d  COMBO" % judge.combo,145,53,29,t.accent if judge.combo>=t.energy_combo else white)
 	if count:
-		label("Copy " + stage.characters[0].display_name + "!",640,80,56,white,9)
+		label("Copy " + stage.characters[0].display_name + "!" if current==0 else stage.title,640,80,56,white,9)
 		label(str(mini(stage.count_in,stage.count_in-floori(beat))),640,185,105+int(16*pulse),t.accent,12)
-		_footer(controls + "    •    Repeat the rhythm")
+		_footer(controls + "    •    "+stage.hint)
 		return
 	var word: String = t.call_text if listening else t.reply_text
 	var color: Color = t.primary if listening else t.secondary
+	if next_kind=="hold_start" and next_hit<=stage.prompt_lead_beats:
+		listening = false
+		color = t.accent
+		word = t.hold_text
+	if not judge.held.is_empty():
+		word = t.release_text if next_hit<t.release_lead_beats else t.charging_text
+		color = t.accent
+		listening = false
 	if next_cue == INF and next_hit == INF:
 		word = t.finish_text
 		color = t.accent
@@ -377,17 +619,17 @@ func _hud(pulse: float) -> void:
 	back()
 	var age: float = Conductor.song_time_sec-caller_time
 	if age < t.cue_burst_sec:
-		_burst(496,435,age/t.cue_burst_sec,t.accent,1)
+		_burst(view.source.x,view.source.y,age/t.cue_burst_sec,t.accent,1)
 	if show_grade:
 		var c: Color = _grade_color(feedback)
-		move(640,213-minf(elapsed*110,24),-.085)
+		move(view.grade_at.x,view.grade_at.y-minf(elapsed*110,24),-.085)
 		if t.feedback.get(feedback):
 			image(t.feedback[feedback],0,0,244,85)
 		else:
 			label(feedback.capitalize()+"!",0,0,58,c,12)
 		back()
 		if feedback != "miss":
-			_burst(784,435,elapsed/t.feedback_sec,c,1.38 if loud else 1.0)
+			_burst(view.target.x,view.target.y,elapsed/t.feedback_sec,c,1.38 if loud else 1.0)
 	if prefs.assist:
 		_guide(beat,pulse)
 	else:
@@ -416,6 +658,12 @@ func _guide(beat: float,pulse: float) -> void:
 		var x: float = 461+(i-beat)*t.beat_spacing
 		if x>367 and x<925:
 			oval(x,676,4,4,white)
+	for note: Dictionary in judge.notes:
+		if note.event.type=="hold_start":
+			var a: float = maxf(364,461+(note.event.beat-beat)*t.beat_spacing)
+			var b: float = minf(916,461+(note.event.until-beat)*t.beat_spacing)
+			if a<b:
+				stroke(Vector2(a,676),Vector2(b,676),13,t.accent)
 	arc(461,676,21+pulse*3,0,TAU,white,4)
 	for event: Dictionary in stage.events:
 		var x: float = 461+(event.beat-beat)*t.beat_spacing
@@ -425,6 +673,11 @@ func _guide(beat: float,pulse: float) -> void:
 		var token: Texture2D = t.cue_token if call else t.hit_token
 		if token:
 			image(token,x,676,34,34)
+		elif event.type=="hold_end":
+			arc(x,676,15,0,TAU,t.accent,6)
+		elif event.type=="hold_start":
+			box(x,676,32,32,7,t.accent)
+			label("H",x,675,22,ink)
 		elif call:
 			oval(x,676,13,13,t.primary)
 		else:
@@ -434,7 +687,7 @@ func _guide(beat: float,pulse: float) -> void:
 	poly([Vector2(450,638),Vector2(472,638),Vector2(461,651)],t.accent,3)
 	label("Listen",216,681,28,white,5)
 	oval(143,683,12,12,t.primary,4)
-	label("Tap",1112,681,28,white,5)
+	label("Hold" if next_kind.begins_with("hold") else "Tap",1112,681,28,white,5)
 	oval(1058,683,14,14,t.secondary,4)
 
 func _burst(x: float,y: float,progress: float,c: Color,k: float) -> void:
@@ -475,14 +728,21 @@ func _score(pulse: float) -> void:
 	move(640,146,-.04,k,k)
 	label(judge.rank(),0,0,83,grade_color,11)
 	back()
+	if stage.mode=="arena":
+		label("%.1f%% rating"%judge.accuracy(),640,245,38,ink)
+		label("%02d GRAZES    /    %02d HITS"%[judge.grazes,judge.damage],640,340,32,ink)
+		label("SHIELD   %02d"%view.arena.hp,640,433,39,ink)
+		draw_rect(Rect2(390,498,500,12),ink)
+		draw_rect(Rect2(390,498,5*judge.accuracy(),12),t.primary)
+		return
 	label("%.1f%% accuracy    /    %d max combo"%[judge.accuracy(),judge.best],640,225,32,ink)
 	for i: int in 4:
 		var x: float = 433+138*i
 		var key: String = ["perfect","good","early","miss"][i]
-		var amount: int = judge.count(key)+(judge.count("late") if i==2 else 0)
+		var amount: int = judge.count(key)+(judge.count("late")+judge.count("half") if i==2 else 0)
 		box(x,318,124,100,24,_grade_color(key),4)
 		label(str(amount),x,298,42,ink)
-		label("Early / Late" if i==2 else key.capitalize(),x,341,21,ink)
+		label(("Partial" if stage.mode!="echo" else "Early / Late") if i==2 else key.capitalize(),x,341,21,ink)
 	label("Early",414,413,25,ink)
 	label("On beat",640,413,25,ink)
 	label("Late",870,413,25,ink)
@@ -497,9 +757,103 @@ func _score(pulse: float) -> void:
 	draw_line(Vector2(640,438),Vector2(640,496),ink,4)
 	var index: int = 0
 	for item: Dictionary in judge.history:
-		if is_finite(item.delta_ms):
+		if item.grade!="miss" and is_finite(item.delta_ms):
 			oval(640+item.delta_ms*260/limit,453+(index%4)*9,5,5,white,3)
 			index += 1
 	label("-%d ms"%limit,427,520,20,ink)
 	label("0 ms",640,520,20,ink)
 	label("+%d ms"%limit,853,520,20,ink)
+
+func _change_tab(index: int) -> void:
+	tab = index
+	_layout()
+	selected = 0
+	keyboard = true
+	lobby.focus = -1
+
+func _axis() -> Vector2:
+	var axis: Vector2 = Vector2(
+		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
+		int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
+	return axis if axis!=Vector2.ZERO else touch_axis
+
+func _trace(down: bool) -> void:
+	if judge.slider.is_empty():
+		return
+	var entry: Dictionary = judge.trace(Conductor.sample(),pointer_pos,stage.bpm,down)
+	if not entry.is_empty():
+		drag_id = -1
+		_react(entry)
+
+func _arcade_input(event: InputEvent) -> bool:
+	var touch: bool = event is InputEventScreenTouch
+	var hand: int = 0
+	var token: int = 0
+	var down: bool = false
+	if event is InputEventMouseMotion:
+		if drag_id<100000:
+			pointer_pos = event.position
+		return false
+	if event is InputEventScreenDrag:
+		if event.index==move_touch:
+			touch_axis = (event.position-touch_origin).limit_length(1)
+		if event.index+100000==drag_id:
+			pointer_pos = event.position
+		return true
+	if event is InputEventKey:
+		if event.keycode in [KEY_ESCAPE,KEY_R]:
+			return false
+		if event.echo:
+			return true
+		if stage.mode=="arena":
+			if event.pressed and event.keycode in [KEY_SPACE,KEY_SHIFT]:
+				Conductor.sample()
+				view.arena.advance(Conductor.song_beat,_axis())
+				view.arena.dash(Conductor.song_beat,_axis())
+			return true
+		if event.keycode not in [KEY_Z,KEY_X,KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT]:
+			return true
+		token = event.keycode
+		hand = int(event.keycode in [KEY_X,KEY_D,KEY_RIGHT])
+		down = event.pressed
+	elif touch or event is InputEventMouseButton:
+		if not touch and event.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			return true
+		down = event.pressed
+		if (down and locate(event.position)>=0) or (not down and pressed>=0):
+			return false
+		token = event.index+100000 if touch else -10-event.button_index
+		if stage.mode=="arena":
+			if touch and event.position.x<640 and down:
+				move_touch = event.index
+				touch_origin = event.position
+			elif down:
+				Conductor.sample()
+				view.arena.advance(Conductor.song_beat,_axis())
+				view.arena.dash(Conductor.song_beat,_axis())
+			elif touch and event.index==move_touch:
+				move_touch = -1
+				touch_axis = Vector2.ZERO
+			return true
+		if drag_id==-1 or drag_id==token:
+			pointer_pos = event.position
+		if stage.mode=="flow":
+			hand = token if touch else int(event.button_index==MOUSE_BUTTON_RIGHT)
+		else:
+			hand = int(event.position.x>=640)
+	else:
+		return false
+	if not down:
+		if token==drag_id:
+			_trace(false)
+		return true
+	var now: float = Conductor.sample()
+	if Conductor.song_beat<stage.count_in or (stage.mode=="vault" and Conductor.song_beat>view.final_beat+.3):
+		return true
+	_expire(now)
+	var entry: Dictionary = judge.strike(now,hand,pointer_pos,touch)
+	if drag_id==-1 and not judge.slider.is_empty():
+		drag_id = token
+		Conductor.sound(stage.sounds.hum)
+	_react(entry)
+	return true

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/theme_config.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/LilitaOne-Regular.ttf" id="2"]
+
+[resource]
+script = ExtResource("1")
+font = ExtResource("2")
+background = Color(0.14118, 0.19608, 0.32941, 1)
+primary = Color(0.84706, 0.22353, 0.30196, 1)
+secondary = Color(1.0, 0.78039, 0.27843, 1)
+accent = Color(1.0, 0.85098, 0.40392, 1)
+leaf = Color(0.08235, 0.13725, 0.25098, 1)
+sky_detail = Color(0.30588, 0.38431, 0.54118, 1)
+wood = Color(0.93333, 0.66667, 0.27059, 1)
+wood_shadow = Color(0.55294, 0.16078, 0.24314, 1)
+call_text = "Listen!"
+reply_text = "Conduct!"
+camera_shake = 2.0
+beat_punch = 0.5

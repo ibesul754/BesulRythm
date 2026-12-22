@@ -2,6 +2,8 @@ class_name CharacterConfig
 extends Resource
 
 @export var display_name: String = "Momo"
+@export var rig: String = "bunny"
+@export var portrait: Texture2D
 @export var idle: Texture2D
 @export var anticipation: Texture2D
 @export var hit: Texture2D

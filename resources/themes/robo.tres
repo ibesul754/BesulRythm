@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/theme_config.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/LilitaOne-Regular.ttf" id="2"]
+
+[resource]
+script = ExtResource("1")
+font = ExtResource("2")
+background = Color(0.76863, 0.95686, 0.8549, 1)
+primary = Color(0.98431, 0.40392, 0.14118, 1)
+secondary = Color(0.48627, 0.87059, 0.77647, 1)
+accent = Color(1.0, 0.79608, 0.26275, 1)
+leaf = Color(0.28235, 0.36078, 0.45098, 1)
+sky_detail = Color(0.53725, 0.78431, 0.6902, 1)
+wood = Color(0.7098, 0.80784, 0.87843, 1)
+wood_shadow = Color(0.40392, 0.47451, 0.55686, 1)
+call_text = "Tick!"
+reply_text = "Sweep!"
+camera_shake = 1.25

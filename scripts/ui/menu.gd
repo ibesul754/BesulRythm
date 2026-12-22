@@ -51,22 +51,30 @@ func animate_buttons(delta: float) -> void:
 		var target: float = .94 if pressed == i else (1.06 if i == selected else 1.0)
 		buttons[i].zoom = lerpf(buttons[i].zoom,target,1-exp(-25*delta))
 
-func draw_buttons() -> void:
+func draw_buttons(skin: String="echo") -> void:
 	for i: int in buttons.size():
 		var item: Choice = buttons[i]
+		if item.id.begins_with("stage_") or item.id.begins_with("tab_"):
+			continue
 		var h: float = item.size.y
 		var w: float = item.size.x
 		var down: bool = pressed == i
 		move(item.center.x,item.center.y+(4 if down else 0),0,item.zoom,item.zoom)
+		var square: bool = skin in ["arena","flow","vault"]
+		var radius: float = 1 if square else h
 		if selected == i:
-			box(0,2,w+13,h+14,h,white)
+			box(0,2,w+13,h+14,radius,t.accent if square else white)
 		if t.buttons.get(item.id):
 			image(t.buttons[item.id],0,0,w,h)
 			back()
 			continue
-		box(0,2 if down else 6,w,h,h,ink)
-		box(0,0,w,h,h,item.color,5)
-		var fill: Color = white if item.color == t.primary else ink
+		box(0,2 if down else 6,w,h,radius,ink)
+		box(0,0,w,h,radius,item.color,4 if square else 5)
+		if skin=="vault":
+			draw_rect(Rect2(-w*.5+6,-h*.5+6,w-12,h-12),ink,false,1)
+		if skin=="flow":
+			draw_line(Vector2(-w/2-2,h/2),Vector2(w/2+7,h/2-2),t.primary,4,true)
+		var fill: Color = white if item.color == t.primary or (square and item.color.get_luminance()<.3) else ink
 		var icon_x: float = 0 if item.caption == "" else -w*.5+h*.56
 		if item.icon != "":
 			move(icon_x,0)

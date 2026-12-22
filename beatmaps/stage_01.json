@@ -3,6 +3,8 @@
   "title": "Mochi Mambo!",
   "audio_path": "res://assets/audio/music/stage_01.wav",
   "menu_path": "res://assets/audio/music/menu.wav",
+  "scene_path": "res://scenes/stages/stage_01.tscn",
+  "mood": "Festive",
   "bpm": 120,
   "menu_bpm": 120,
   "beats_per_bar": 4,

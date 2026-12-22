@@ -28,6 +28,7 @@ extends Resource
 @export var sparkle: Texture2D
 @export_group("Motion")
 @export_range(0, 2) var beat_pulse: float = 1.0
+@export var beat_punch: float = 0.0
 @export_range(0, 2) var camera_shake: float = 1.0
 @export var windup_beats: float = 0.72
 @export var recovery_sec: float = 0.29
@@ -45,5 +46,10 @@ extends Resource
 @export var hit_token: Texture2D
 @export var panel: Texture2D
 @export var call_text: String = "Listen!"
+@export var hold_text: String = "Hold!"
+@export var charging_text: String = "Hold..."
+@export var release_text: String = "Release!"
+@export var release_lead_beats: float = 0.5
 @export var reply_text: String = "Your turn!"
 @export var finish_text: String = "Finish!"
+@export var props: Dictionary[String, Texture2D] = {}

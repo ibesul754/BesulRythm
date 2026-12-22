@@ -1,8 +1,14 @@
 class_name StageConfig
 extends RefCounted
 
+var mode: String = "echo"
+var options: Dictionary = {}
+var category: int = 0
 var id: String
 var title: String
+var scene: PackedScene
+var mood: String
+var hint: String
 var bpm: float
 var menu_bpm: float
 var beats_per_bar: int
@@ -44,14 +50,18 @@ static func validate(data: Variant) -> String:
 		if not number(value) or value <= previous:
 			return "Windows must be positive and increasing"
 		previous = value
+	if data.get("mode","echo") != "echo":
+		return ArcadeChart.validate(data)
 	var last: float = -1.0
 	var hits: int = 0
 	var count: int = 0
 	var intro: bool = true
+	var holding: bool = false
+	var last_input: float = -1.0
 	for event: Variant in data.events:
 		if not event is Dictionary or not number(event.get("beat")) or event.beat < 0 or event.beat < last:
 			return "Expected nonnegative events sorted by beat"
-		if event.get("type") not in ["cue", "hit", "count"]:
+		if event.get("type") not in ["cue","call","hit","count","single","double","burst","hold","hold_start","hold_end"]:
 			return "Unknown event type"
 		for key: String in ["window_scale", "pitch"]:
 			if not number(event.get(key, 1.0)) or event.get(key, 1.0) <= 0:
@@ -64,9 +74,27 @@ static func validate(data: Variant) -> String:
 			count += 1
 		else:
 			intro = false
-		if event.type == "hit":
+		if event.has("sound") and event.sound not in ["cue","charge","release"]:
+			return "Unknown call sound"
+		if event.type not in ["cue","call","count"]:
+			if event.beat <= last_input or event.beat < count:
+				return "Overlapping input"
+			if holding != (event.type == "hold_end"):
+				return "Unpaired hold"
+			holding = event.type == "hold_start"
+			var steps: Variant = event.get("count",3) if event.type=="burst" else (2 if event.type=="double" else 1)
+			var spacing: Variant = event.get("spacing",.5)
+			if not number(steps) or steps<1 or steps>32 or steps!=floorf(steps) or not number(spacing) or spacing<=0:
+				return "Invalid subdivision"
+			last_input = event.beat + (steps-1)*spacing
+			if event.type=="hold":
+				if not number(event.get("duration")) or event.duration<=0:
+					return "Hold needs a positive duration"
+				last_input = event.beat + event.duration
 			hits += 1
 		last = event.beat
+	if holding:
+		return "Missing hold_end"
 	for key: String in ["menu_bpm", "lookahead_ms", "prompt_lead_beats", "calibration_bpm", "calibration_taps"]:
 		if not number(data.get(key, 1)) or data.get(key, 1) <= 0:
 			return "Invalid " + key
@@ -107,12 +135,21 @@ static func open(path: String) -> StageConfig:
 				data.events.append({"type":"hit","beat":beat+2})
 	var stage: StageConfig = StageConfig.new()
 	stage.id = data.id
+	stage.options = data
+	stage.mode = data.get("mode","echo")
+	stage.category = 1 if stage.mode=="arena" else (2 if stage.mode=="flow" else 0)
 	stage.title = data.title
+	stage.mood = str(data.get("mood","Festive"))
+	stage.hint = str(data.get("hint","Repeat the rhythm"))
+	stage.scene = asset(data.get("scene_path","res://scenes/stages/stage_01.tscn")) as PackedScene
+	if not stage.scene:
+		stage.scene = load("res://scenes/stages/stage_01.tscn") as PackedScene
 	stage.bpm = data.bpm
 	stage.menu_bpm = data.get("menu_bpm", stage.bpm)
 	stage.offset_ms = data.offset_ms
 	stage.beats_per_bar = int(data.beats_per_bar)
 	stage.events.assign(data.events)
+	stage.events = Judgment.expand(stage.events)
 	for e: Dictionary in stage.events:
 		if e.type == "count":
 			stage.count_in += 1
@@ -136,7 +173,10 @@ static func open(path: String) -> StageConfig:
 		config = config.duplicate() as CharacterConfig
 		config.load_sprites()
 		stage.characters.append(config)
-	for key: String in ["cue","perfect","good","early","late","miss","metronome","cheer"]:
+	for key: String in ["cue","perfect","good","early","late","miss","metronome","cheer","charge","release"]:
+		if key in ["charge","release"] and not data.sfx.has(key):
+			stage.sounds[key] = stage.sounds.cue
+			continue
 		var default_file: String = "res://assets/audio/sfx/" + key + ".wav"
 		var audio: AudioStream = asset(data.sfx.get(key, default_file)) as AudioStream
 		if not audio and ResourceLoader.exists(default_file):
@@ -149,6 +189,12 @@ static func open(path: String) -> StageConfig:
 			if audio:
 				audio.loop_mode = AudioStreamWAV.LOOP_DISABLED
 		stage.sounds[key] = audio
+	for key: String in data.sfx:
+		if not stage.sounds.has(key):
+			stage.sounds[key] = asset(data.sfx[key]) as AudioStream
+	for key: String in ["left","right","chord","hum","zap","dash","graze"]:
+		if not stage.sounds.get(key):
+			stage.sounds[key] = stage.sounds.perfect
 	stage.music = asset(data.audio_path) as AudioStream
 	if not stage.music or stage.music.get_length() <= 0:
 		stage.music = silence(minf(600, (stage.events.back().beat + 4.0) * 60.0 / stage.bpm))

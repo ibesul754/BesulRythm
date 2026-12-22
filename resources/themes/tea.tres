@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/theme_config.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/LilitaOne-Regular.ttf" id="2"]
+
+[resource]
+script = ExtResource("1")
+font = ExtResource("2")
+background = Color(0.52941, 0.65882, 0.77647, 1)
+primary = Color(0.81176, 0.38039, 0.32157, 1)
+secondary = Color(0.62353, 0.8549, 0.66667, 1)
+accent = Color(1.0, 0.77647, 0.36078, 1)
+leaf = Color(0.25098, 0.3451, 0.48627, 1)
+sky_detail = Color(0.4, 0.53725, 0.66667, 1)
+wood = Color(0.83137, 0.57255, 0.35686, 1)
+wood_shadow = Color(0.47451, 0.27843, 0.23529, 1)
+call_text = "Pour..."
+reply_text = "Sip!"
+camera_shake = 0.38

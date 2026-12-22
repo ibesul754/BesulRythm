@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/theme_config.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/LilitaOne-Regular.ttf" id="2"]
+
+[resource]
+script = ExtResource("1")
+font = ExtResource("2")
+background = Color(1.0, 0.71373, 0.59216, 1)
+primary = Color(0.89804, 0.17255, 0.31373, 1)
+secondary = Color(0.41176, 0.84706, 0.80784, 1)
+accent = Color(1.0, 0.83922, 0.42353, 1)
+leaf = Color(0.2, 0.21176, 0.38431, 1)
+sky_detail = Color(1.0, 0.88627, 0.67843, 1)
+wood = Color(1.0, 0.59216, 0.24314, 1)
+wood_shadow = Color(0.6, 0.34902, 0.47451, 1)
+call_text = "Mail!"
+reply_text = "Catch!"
+camera_shake = 1.35

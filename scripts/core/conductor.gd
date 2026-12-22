@@ -62,6 +62,9 @@ func start(stream: AudioStream, tempo: float, beats_per_bar: int, loop: bool,
 		source.loop_mode = AudioStreamWAV.LOOP_FORWARD if loop else AudioStreamWAV.LOOP_DISABLED
 		source.loop_begin = 0
 		source.loop_end = roundi(_length * source.mix_rate)
+	elif source is AudioStreamMP3:
+		source.loop = loop
+		source.loop_offset = 0
 	elif source is AudioStreamOggVorbis:
 		source.loop = loop
 		source.loop_offset = 0

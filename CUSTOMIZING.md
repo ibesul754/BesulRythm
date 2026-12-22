@@ -1,69 +1,147 @@
-# Mochi Mambo!
+# Beat Parade! customization guide
 
-Kinako (gold) plays two beats. Repeat that rhythm with Momo (white) two beats later. On the practice strip, let the red calls pass and tap when the mint faces reach the white ring.
+Open `project.godot` with Godot 4.4+ and press F5 after importing. Tested with standard Godot 4.7.2. All art, audio and chart changes below take effect after reimporting and restarting the game.
 
-## Run
+## Stage index
 
-Use the standard Godot 4 build (4.4+ for typed dictionaries, tested on 4.7.2). Import `project.godot`, wait for the asset scan and press **F5**. From a fresh checkout you can also run these in the project directory.
+The twelve paths in `project.godot` under `[parade]` set poster order. To change one slot, replace its path or edit that JSON. Except for the custom JSON filename below, every row uses `beatmaps/stage_NN.json` and `scenes/stages/stage_NN.tscn` with the same two-digit number. Themes live in `resources/themes/`, characters in `resources/characters/` and songs in `assets/audio/music/`.
 
-```sh
-godot --headless --import
-godot
-```
+| NN | Title | BPM | Song | Theme | Character files in array order | SFX prefix or named effects |
+| --- | --- | ---: | --- | --- | --- | --- |
+| 01 | Mochi Mambo! | 120 | stage_01.wav | default_theme.tres | Kinako.tres, Momo.tres | none |
+| 02 | Tea Time Tide | 88 | stage_02_tea.wav | tea.tres | Miso.tres, Pip.tres | tea_ |
+| 03 | Disco Flip! | 112 | stage_03_disco.wav | disco.tres | Inky.tres, Sunny.tres | disco_ |
+| 04 | Robo-Sweep! | 128 | stage_04_robo.wav | robo.tres | Speck.tres, Zip.tres | robo_ |
+| 05 | Skyline Courier! | 142 | stage_05_skyline.wav | skyline.tres | Gus.tres, Dash.tres | skyline_ |
+| 06 | Encore Express! | 150 | stage_06_encore.wav | encore.tres | Cymbal.tres, Maestro.tres | encore_ |
+| 07 | Twin-Drum Citadel! | 156 | stage_07_citadel.wav | citadel.tres | Raika.tres, Den.tres | taiko_left, taiko_right, slam |
+| 08 | Prism Riot! | 138 | stage_08_prism.wav | prism.tres | Prism.tres, Delta.tres | laser_charge, laser_zap, dash, graze |
+| 09 | Monolith Zero! | 162 | stage_09_monolith.wav | monolith.tres | Monolith.tres, Delta.tres | laser_charge, laser_zap, dash, graze |
+| 10 | Brushstroke Waltz! | 118 | stage_10_waltz.wav | waltz.tres | Koi.tres, Reed.tres | ink_pop, slider_hum, graze |
+| 11 | Ink Circle Rush! | 152 | stage_11_inkrush.wav | inkrush.tres | Crane.tres, Reed.tres | ink_pop, slider_hum, graze |
+| 12 | The Midnight Mint | 92 | custom_track.mp3 | mint.tres | Penny.tres, Farthing.tres | tumbler, coin, slam |
 
-- Tap with **Space**, **Enter**, **Z**, **X**, left click or touch. The menu supports arrows and Enter.
-- **Esc** pauses or resumes, **R** restarts and **A** toggles Cue Assist. You can also use the on-screen buttons.
-- **Calibrate Audio** takes ten taps by default. Tap to the sound. The game saves the negative median error in `user://settings.cfg`. Settings provides 5 ms adjustments and independent music and effects levels.
+Each chart supplies its own `title`, `mood`, `hint`, `scene_path`, `theme_path`, `characters`, `audio_path`, `sfx` and events. Keep each `id` unique. Change it when replacing a chart if you want a fresh record. The lobby uses `resources/themes/parade.tres` and the first chart's `menu_path` and `menu_bpm`. The supplied loop is `assets/audio/music/menu.wav`.
 
-## Replace the rabbits
+## Character PNGs
 
-1. Drop transparent PNGs into `assets/sprites/Kinako/` (caller) or `assets/sprites/Momo/` (player). Use any subset of `idle.png`, `anticipation.png`, `hit.png`, `good.png`, `miss.png` and `celebrate.png`. Wait for import and restart the scene. Each absent pose uses the procedural rig.
-2. For direct control, open the matching file in `resources/characters/`. Drag textures onto individual pose slots. Explicit textures take priority over the folder. Clear **Sprite Folder** to disable automatic lookup. Avoid leaving broken external references in a resource. A broken dependency causes the whole resource to fall back to defaults.
-3. Draw facing inward as shown on screen, including the held mallet. The mortar is separate. Start with a roughly 320 × 450 canvas, feet at bottom center. **Sprite Scale**, **Anchor Offset** (pixels, positive down/right) and **Tint** affect PNG art. Squash and wind-up still apply. Perfect uses hit, partial hits use good.
-4. For another cast, duplicate the resources, set display names and folders, then edit the chart's `characters` array in caller, player order.
+1. Drop a transparent PNG in the actor's folder. For example, use `assets/sprites/Miso/hit.png` to replace the cat's perfect pose. Folder names match the resource filenames without `.tres`.
+2. Use any subset of `idle.png`, `anticipation.png`, `hit.png`, `good.png`, `miss.png` and `celebrate.png`. Unassigned poses use that actor's procedural rig. Momo, Miso, Inky, Zip, Dash and Maestro react to the player. Other roles react to the call.
+3. Open the character resource in the Inspector. Direct Texture2D slots override folder lookup. Clear **Sprite Folder** to disable lookup. Set **Portrait** to replace the menu and train portrait separately. Otherwise a supplied idle texture or the procedural face is used. Leave the original **Rig** setting for the fallback. Clear a direct slot before deleting a referenced file to avoid a broken resource.
+4. Stage 1 PNGs use a bottom-center origin and include the mallet. Start around 320 × 450 pixels. Stages 2–6 use a center origin at the head. Draw the full character facing as shown, with a head roughly 200 px wide. Use **Anchor Offset** to move the body down, **Sprite Scale** to resize and **Tint** to recolor. Animated scene props use their own slots. The current pose keeps beat motion.
 
-## Replace the stage
+## Themes and props
 
-1. Duplicate `resources/themes/default_theme.tres` and set `theme_path` in the chart. Select the resource in Godot to edit its exported properties. The palette, feedback colors, font and decorative motion are all there.
-2. Background Texture, Midground and Foreground replace sky, hills and deck respectively. Use 1280 × 720 art with transparency where needed. All three sit behind the actors. Allow a little bleed at the edges for beat movement. A null slot draws its original layer. A transparent PNG hides it.
-3. Logo uses 600 × 306. Mortar and mallet use 186 × 163 and 238 × 130. The right-hand props mirror automatically. Sparkle, Panel, Cue Token and Hit Token accept textures too. To replace complete button faces, add image entries in the Buttons dictionary using IDs such as `play`, `settings`, `cal`, `pause`, `resume`, `retry`, `assist`, `title` or `back`. Feedback accepts `perfect`, `good`, `early`, `late`, `miss`.
-4. Adjust Beat Pulse, Camera Shake, Windup Beats, impact recovery, hitstop, prompt text, assist spacing and combo accents in the same resource. Hitstop holds the impact pose while music and judgment continue.
+Duplicate a theme, then set the new `theme_path`. Edit colors, font, animation strength, camera punch, wind-up and recovery, or prompt text in the Inspector. The lobby's Logo slot accepts a 706 × 307 graphic. Set Background Texture, Midground and Foreground to transparent 1280 × 720 layers. Leave bleed around the edges for motion. For the new stages, the foreground overlays the actors. For Stage 1 it replaces the deck behind them.
 
-## Add music and a chart
+Stage 1 uses the Mortar and Mallet slots. In the other themes, add texture keys to **Props** for `pot` and `cup` (tea), `pancake` (disco), `broom` (robot), `letter` (skyline) or `baton` (encore). Transparent art hides a procedural prop. **Buttons** can replace a whole button face by its ID, including `play`, `cal`, `settings`, `pause`, `resume`, `assist`, `retry`, `select` and `title`. **Feedback** accepts `perfect`, `good`, `early`, `late` and `miss`.
 
-1. Copy an Ogg Vorbis song into `assets/audio/music/` and let Godot import it. Duplicate `beatmaps/stage_01.json` as `beatmaps/beatmap.json`. Set a new `id`, `title`, `audio_path` (e.g. `res://assets/audio/music/my_song.ogg`), `bpm`, `beats_per_bar` and `offset_ms`. Use a constant tempo. The title screen uses `menu_path` and `menu_bpm`, preferably a whole-bar loop.
-2. Replace `events` with a beat-sorted array. Beat zero is the start of the chart. Optional count events occupy consecutive whole beats from zero. Each cue plays once. Each hit expects one tap. Place each answering hit two beats after its cue to keep the supplied game's rule. Fractional beats work directly. Leave space at the end of the audio for the last timing window and reaction.
+## Swap music or SFX
+
+1. Copy an Ogg Vorbis file into `assets/audio/music/`. Set `audio_path` to a path such as `res://assets/audio/music/chase.ogg`. Use a constant BPM, specify `beats_per_bar` and leave room for the final reaction before audio ends.
+2. Set `offset_ms` independently from user calibration. A positive value advances the chart. For beat zero 250 ms into the file use −250. The Conductor uses the playback position plus time since the last mix, minus output latency, plus both offsets. `lookahead_ms` schedules cues while `prompt_lead_beats` controls the visual handoff.
+3. Swap paths under `sfx`. For 07–12, named effects live under `assets/audio/sfx/` with a `.wav` extension. For 01–06, each prefix above combines with `cue.wav`, `perfect.wav`, `good.wav`, `early.wav`, `late.wav`, `miss.wav` and, for Stages 2–6, `charge.wav` and `release.wav`. For example, the robot windup is `assets/audio/sfx/robo_charge.wav`. All share `assets/audio/sfx/metronome.wav` and `assets/audio/sfx/cheer.wav` unless overridden. Use short PCM16 WAVs with no leading silence. Disable compression and looping in Import, then reimport for precise cue padding.
+4. To regenerate **all bundled WAVs**, run `python3 tools/generate_placeholder_audio.py` from the root. This overwrites the bundled paths. Back up custom audio first. Python is unnecessary for playback.
+5. For exported builds include all resources and add `beatmaps/*.json` to Godot's non-resource export filter.
+
+## Chart events
+
+Time is measured in beats from zero. List events in beat order. Each plain call is one sound and one visual action. Add a separate answering event two beats later. The optional count-in consists of consecutive whole beats starting from zero.
 
 ```json
 [
   {"beat": 0, "type": "count"},
   {"beat": 1, "type": "count"},
-  {"beat": 2, "type": "cue", "pattern": "pair"},
-  {"beat": 2.5, "type": "cue", "pitch": 1.12},
-  {"beat": 4, "type": "hit", "window_scale": 1.0},
-  {"beat": 4.5, "type": "hit", "big": true}
+  {"beat": 2, "type": "call"},
+  {"beat": 4, "type": "single"},
+  {"beat": 6, "type": "call"},
+  {"beat": 6.5, "type": "call", "pitch": 1.26},
+  {"beat": 8, "type": "double", "spacing": 0.5},
+  {"beat": 10, "type": "call", "sound": "charge"},
+  {"beat": 11.5, "type": "call", "sound": "release"},
+  {"beat": 12, "type": "hold_start"},
+  {"beat": 13.5, "type": "hold_end"},
+  {"beat": 14, "type": "call"},
+  {"beat": 14.5, "type": "call"},
+  {"beat": 15, "type": "call"},
+  {"beat": 16, "type": "burst", "count": 3, "spacing": 0.5, "big": true}
 ]
 ```
 
-3. In `project.godot`, change `stage_path` under `[mambo]` to `"res://beatmaps/beatmap.json"`. Restart. For exports, include all resources and add `beatmaps/*.json` to the non-resource export filter.
-4. Change paths under `sfx` for new sounds. Use short PCM16 WAVs with no leading silence. In Import set Compress Mode to Disabled, Loop Mode to Disabled, then Reimport. This keeps sample padding available for precise cue scheduling in exported builds. `pitch` is a playback ratio and `pattern` is a descriptive label. `calibration_bpm` sets the click rate and `calibration_taps` accepts 8–12.
-5. Run `python3 tools/generate_placeholder_audio.py` from the project root only to restore the original WAVs. It overwrites the shipped WAV paths. Python is unnecessary for playback.
+- `call` and `single` also accept the original `cue` and `hit` names. `pitch` is a playback ratio.
+- `double` gives two taps. `burst` defaults to three. Spacing defaults to half a beat. Every subdivision receives a separate judgment. Avoid overlapping inputs.
+- A press and a release form one hold. Write both endpoints as above or use `{"beat":12,"type":"hold","duration":1.5}`. Duration is in beats. Keep holding the same key, mouse button or finger. Releasing early consumes the end judgment. Missing the start cannot award release credit.
+- `windows_ms` gives increasing half-widths, defaulting to 45, 95 and 135 ms. `window_scale` multiplies these per event. Perfect earns 1, Good 0.75, Early/Late 0.4 and Miss 0. Each stray tap adds a miss to the denominator. Negative errors are early. `big` accents the last hit of a group.
 
-## Timing and scoring
+## Arcade charts
 
-- Song time uses the audio playback head, time since the last mix, output latency and the two signed offsets. A positive `offset_ms` advances the chart. For beat zero 250 ms into the recording use **−250**. Keep player calibration separate. `lookahead_ms` controls sound scheduling, and `prompt_lead_beats` controls the visual handoff.
-- Set `windows_ms` to three increasing positive half-widths. The defaults are **45 / 95 / 135**. A note's `window_scale` multiplies all three. The closest eligible unplayed hit wins. Negative timing errors mean early. Each accepted tap gets a dot on the results bar. The colored bands indicate the base windows.
-- Perfect, Good and Early/Late earn 1, 0.75 and 0.4 points. An expired note scores zero. A stray tap breaks the combo and adds a miss to the denominator. Accuracy is points divided by expected hits plus strays. SUPERB! starts at 90%, OK at 70%.
-- A missing song gets a silent audio clock. A missing SFX uses its bundled file if available. Malformed charts fall back to the default chart or a practice pattern. Inspect Godot's output for warnings.
+The hub groups slots by the chart's `mode`. Slots 01–06 use `echo`, 07 uses `drums` and 12 uses `vault` on the first tab. The second tab uses `arena` and the third uses `flow`. Keep the supplied eight, two and two card layout when replacing stages. Duplicate a chart from the same mode, keep the corresponding scene, edit its fields, and put the new chart path in the intended slot. The Stage 12 chart is named `beatmaps/stage_12_custom.json`.
 
-## Verify
+A chart's `characters` array determines which resources own its two actors or motifs. New assets in 07–12 use centered poses with **Sprite Scale**, **Anchor Offset** and **Tint**. Use the first slot's **Portrait** for new custom card art. The citadel uses the `drum` theme prop. In the arenas, the first character's idle texture replaces the rotating emblem and the second controls the diamond. In the ink stages the first character replaces the koi or cranes and the second's idle texture replaces the seal. The Mint uses a bird per side. Its optional theme props are `left_coin`, `right_coin` and `star_coin`. Use transparent external art so the HUD stays visible. Turn off the appropriate procedural scenery by assigning **Background Texture**. You can also overlay **Midground** and **Foreground**. The default fonts are Lilita One for paper, Anton for geometry and Kaisei Tokumin for brush and engraving.
 
-After import, run the startup check and fast unit suite. The optional real-time integration test uses a separate user-data directory on Linux because it saves a simulated calibration.
+### Two hands
 
-```sh
-godot --headless --quit
-godot --headless --script tests/run.gd
-XDG_DATA_HOME="$(mktemp -d)" godot --headless --script tests/playthrough.gd
+Use **Z / A / Left** and **X / D / Right** or tap opposite halves of a touch screen. Each filled target requires one new press per hand. For `drums`, write a hollow call and its filled response. Group calls into the first half of each four-beat bar and answer in the second half. Rests have no events.
+
+```json
+[
+  {"type":"call","hand":"left","beat":4},
+  {"type":"call","hand":"right","beat":4.5},
+  {"type":"call","hand":"chord","beat":5},
+  {"type":"left","beat":6},
+  {"type":"right","beat":6.5},
+  {"type":"chord","beat":7,"big":true}
+]
 ```
 
-The included Lilita One typeface is by Juan Montoreano. See `assets/fonts/OFL.txt` for the SIL Open Font License.
+`sync_ms` sets the maximum spread between hands. At the default 40 ms the less accurate hand determines Perfect or Good. A lone hand, a larger spread, or borderline timing gives Half (0.5, combo broken). Missing both scores zero. A wrong hand on a single strike is a miss. Set the `left`, `right` and `chord` sound paths separately.
+
+For `vault`, write timed `left`, `right` and `chord` targets directly. The `approach` value gives travel time in beats. Use ascending `phases` such as `[{"beat":0,"name":"Casing","energy":0.28},{"beat":16,"name":"Alarm","energy":1}]`. Energy ranges from 0 to 1 and changes the vault pulse and particle count. The last target starts the opening animation. To chart an onset at decoded time (t) seconds, use `beat = (t + offset_ms / 1000) * bpm / 60`. Keep the unrounded position until writing the JSON. See [the supplied score analysis](docs/TRACK.md).
+
+### Dodge & Pulse
+
+Duplicate 08 or 09. Keep `boss` boolean, `phases` an ascending list of beat numbers starting at zero, `shield` a positive integer, `speed` in pixels per second, `dash_beats` the invulnerable dash length and `cooldown` in beats. Defaults are 365 px/s, 0.46 beats and two beats. Optional `grace_beats` sets immunity after damage, default 2.3. Attack widths are pixels. Origins, wall gap centers and opening sizes use fractions of the 1170 × 534 playfield. Angles and total turns are degrees. A burst's `rays` is an integer from 2 to 64.
+
+```json
+[
+  {"type":"hazard","shape":"laser","beat":8,"warn":1.75,"duration":0.8,"width":32,"x":0.5,"y":0.5,"angle":90},
+  {"type":"hazard","shape":"wall","beat":12,"warn":2,"duration":4,"width":48,"side":"left","gap":0.4,"opening":0.35},
+  {"type":"hazard","shape":"ring","beat":16,"warn":1.5,"duration":4,"width":22,"x":0.5,"y":0.5},
+  {"type":"hazard","shape":"saw","beat":22,"warn":2,"duration":6,"width":29,"x":0.5,"y":0.5,"angle":0,"turn":215},
+  {"type":"hazard","shape":"burst","beat":30,"warn":1.6,"duration":4,"width":24,"x":0,"y":0,"rays":20}
+]
+```
+
+`warn` is the number of beats before activation. `duration` is live time in beats. Walls enter from `left`, `right`, `top` or `bottom`. Simultaneous attacks are valid. A close pass within 17 pixels of danger earns one graze per attack. Rating is cleared attacks minus damage, with 0.12 per graze recovering at most half the damage, divided by total attacks. At zero shields, the run ends immediately. Sound keys include `cue`, `zap`, `graze`, `dash` and `miss`.
+
+### Tap & Flow
+
+Duplicate 10 or 11. Use `landscape` of `river` or `coast`, an `approach` time in beats, a `radius` in pixels and `sync_ms` for pairs. Coordinates are normalized from 0 to 1 inside the drawing area, from (84, 134) to (1196, 645) at design resolution. Two path points make a line, three a quadratic Bézier and four a cubic. The moving seal and judgment share the same curve.
+
+```json
+[
+  {"type":"circle","beat":4,"x":0.2,"y":0.35},
+  {"type":"slider","beat":6,"duration":2.5,"path":[[0.18,0.5],[0.36,0],[0.64,1],[0.82,0.45]]},
+  {"type":"twin","beat":10,"x":0.3,"y":0.45,"x2":0.7,"y2":0.45}
+]
+```
+
+Keep each slider free of overlapping targets. The initial aim must be inside the seal. Follow within 1.35 radii while holding. Tracking tolerates a brief 85 ms interruption and allows releasing in the final 75 ms near the moving seal. A linked pair accepts two opposite keys or mouse buttons over either seal. Two distinct fingers must cover opposite seals. Use `perfect`, `chord` and `hum` to replace the brush, pair strike and slider sounds.
+
+## Progress and verification
+
+All twelve posters are unlocked. Best accuracy, grade and a normalized score out of 100,000 are stored by stage ID in `user://settings.cfg` alongside volume, calibration and Cue Assist. A lower score leaves the record intact. SUPERB! starts at 90% and OK at 70%. Rebranding changes Godot's default user-data directory from Mochi Mambo! to BEAT PARADE! so existing players should calibrate once in the new app.
+
+Run these commands in the project root. The last loop uses a POSIX shell. Each real-time run takes roughly a minute (two for the custom track) and uses a temporary settings file.
+
+```sh
+godot --headless --import
+godot --headless --quit
+godot --headless --script tests/run.gd
+godot --headless --script tests/anthology.gd
+godot --headless --script tests/controls.gd
+godot --headless --script tests/arcade.gd
+for stage in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  godot --headless --script tests/playthrough.gd -- "$stage" || exit 1
+done
+```

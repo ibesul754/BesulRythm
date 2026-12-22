@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/theme_config.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/LilitaOne-Regular.ttf" id="2"]
+
+[resource]
+script = ExtResource("1")
+font = ExtResource("2")
+background = Color(1.0, 0.67843, 0.56863, 1)
+primary = Color(0.94118, 0.32549, 0.36078, 1)
+secondary = Color(0.3451, 0.83529, 0.75294, 1)
+accent = Color(1.0, 0.85882, 0.38039, 1)
+leaf = Color(0.19608, 0.47843, 0.50196, 1)
+sky_detail = Color(0.99216, 0.89412, 0.69412, 1)
+wood = Color(1.0, 0.67059, 0.3451, 1)
+wood_shadow = Color(0.72157, 0.38431, 0.25882, 1)
+call_text = "Spin!"
+reply_text = "Flip!"
+camera_shake = 1.1
