@@ -62,8 +62,8 @@ Invoke-Checked $msbuild @((Join-Path $PSScriptRoot 'BeatParade.csproj'),'/restor
     '/p:Configuration=Release','/p:Platform=x64','/p:GenerateAppxPackageOnBuild=true',
     '/p:AppxPackageSigningEnabled=false','/p:AppxBundle=Never','/p:UapAppxPackageBuildMode=SideloadOnly',
     "/p:AppxPackageDir=$packages/",'/p:AppxSymbolPackageEnabled=false')
-$apps = @(Get-ChildItem $packages -Recurse -File -Filter '*.appx' | Where-Object { $_.FullName -notmatch '\\Dependencies\\' })
-if ($apps.Count -ne 1) { throw "Expected one unsigned appx in $packages, found $($apps.Count)." }
+$apps = @(Get-ChildItem $packages -Recurse -File -Include '*.appx','*.msix' | Where-Object { $_.FullName -notmatch '\\Dependencies\\' })
+if ($apps.Count -ne 1) { throw "Expected one unsigned AppX or MSIX in $packages, found $($apps.Count)." }
 Invoke-Checked $pack @('unpack','/p',$apps[0].FullName,'/d',$layout,'/o')
 foreach ($file in 'AppxManifest.xml','BeatParade.exe','resources.pri','www/index.html','www/index.wasm','www/index.js','www/index.pck') {
     Assert-Asset (Join-Path $layout $file)
@@ -79,7 +79,7 @@ Get-ChildItem -LiteralPath $layout -Force | Where-Object {
     $_.Name -notin '[Content_Types].xml','AppxSignature.p7x','AppxBlockMap.xml','AppxMetadata'
 } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $payload -Recurse }
 $app = Join-Path $work 'BeatParade.appx'
-Invoke-Checked $pack @('pack','/d',$payload,'/p',$app,'/h','SHA256','/o')
+Invoke-Checked $pack @('pack','/l','/d',$payload,'/p',$app,'/h','SHA256','/o')
 $label = 'Beat Parade Xbox Dev Mode'
 if ($Thumbprint) {
     $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$Thumbprint"
@@ -101,6 +101,12 @@ Invoke-Checked $sign @('sign','/fd','SHA256','/s','My','/sha1',$cert.Thumbprint,
 Export-Certificate -Cert $cert -FilePath (Join-Path $out 'BeatParade.cer') -Force | Out-Null
 Copy-Item $app $out -Force
 $deps = Join-Path $apps[0].DirectoryName 'Dependencies'
-if (Test-Path $deps) { Copy-Item $deps -Destination $out -Recurse -Force }
+if (Test-Path $deps) {
+    $dest = Join-Path $out 'Dependencies'
+    New-Item -ItemType Directory -Path $dest -Force | Out-Null
+    Get-ChildItem -LiteralPath $deps | Where-Object {
+        $_.Name -in 'x64','neutral' -or $_.Extension -in '.appx','.msix'
+    } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
+}
 Write-Host "Signed x64 package, public certificate and available dependencies in $out"
 Write-Host "Signing thumbprint $($cert.Thumbprint)"
