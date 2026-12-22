@@ -1,0 +1,70 @@
+name: Xbox Dev Mode
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/xbox.yml'
+      - 'xbox_uwp/**'
+      - 'export_presets.cfg'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and sign Xbox x64
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
+      - name: Check host project
+        run: .\xbox_uwp\build_and_sign.ps1 -ValidateOnly
+      - name: Install official Godot 4.7.2 and Web templates
+        run: |
+          $base = 'https://github.com/godotengine/godot/releases/download/4.7.2-stable'
+          function Get-ReleaseFile($suffix, $hash, $file) {
+            curl.exe --fail --location --silent --show-error --retry 3 "$base/Godot_v4.7.2-stable_$suffix" -o $file
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) {
+              throw "Download or checksum failure for $suffix"
+            }
+          }
+          Set-Location $env:RUNNER_TEMP
+          Get-ReleaseFile 'win64.exe.zip' '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953' 'editor.zip'
+          Expand-Archive editor.zip -DestinationPath godot
+          Get-ReleaseFile 'export_templates.tpz' 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011' 'templates.tpz'
+          $target = Join-Path $env:APPDATA 'Godot\export_templates\4.7.2.stable'
+          7z e -tzip -y "-o$target" templates.tpz 'templates/web*.zip' 'templates/version.txt'
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path "$target\web*release.zip")) { throw 'Missing Web release template' }
+      - name: Export, compile UWP, package and sign
+        run: |
+          $editor = Join-Path $env:RUNNER_TEMP 'godot\Godot_v4.7.2-stable_win64_console.exe'
+          .\xbox_uwp\build_and_sign.ps1 -Godot $editor
+      - name: Check signed app and copy phone instructions
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $dist = Resolve-Path 'xbox_uwp\dist'
+          $archive = [IO.Compression.ZipFile]::OpenRead("$dist\BeatParade.appx")
+          try {
+            foreach ($part in 'AppxSignature.p7x','AppxManifest.xml','BeatParade.exe','www/index.html','www/index.pck','www/index.wasm') {
+              if (!$archive.GetEntry($part)) { throw "Missing $part" }
+            }
+          } finally { $archive.Dispose() }
+          Copy-Item 'ANDROID_XBOX.md' "$dist\INSTALL.txt"
+          Get-FileHash "$dist\BeatParade.appx","$dist\BeatParade.cer" | Format-List
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Beat-Parade-Xbox
+          path: |
+            xbox_uwp/dist/BeatParade.appx
+            xbox_uwp/dist/BeatParade.cer
+            xbox_uwp/dist/Dependencies/**
+            xbox_uwp/dist/INSTALL.txt
+          if-no-files-found: error
+          retention-days: 14
