@@ -40,8 +40,8 @@ func _draw() -> void:
 	if age<.36:
 		label(result.capitalize()+"!",640,451-85*age,53,t.accent,11)
 	box(640,648,1110,97,43,ink)
-	label("Z   LEFT",190,646,26,white)
-	label("RIGHT   X",1083,646,26,white)
+	label("X / LT   LEFT" if gamepad else "Z   LEFT",190,646,26,white)
+	label("RIGHT   A / RT" if gamepad else "RIGHT   X",1083,646,26,white)
 	arc(382,647,32,0,TAU,white,5)
 	for event: Dictionary in config.events:
 		var x: float = 382+(event.beat-beat)*191
@@ -52,7 +52,10 @@ func _draw() -> void:
 		var c: Color = t.accent if hand=="chord" else (t.primary if hand=="left" else t.secondary)
 		oval(x,647,27,27,ink if call else c)
 		arc(x,647,26,0,TAU,c,3)
-		label("ZX" if hand=="chord" else ("Z" if hand=="left" else "X"),x,645,24,c if call else ink)
+		var glyph: String = "XA" if gamepad else "ZX"
+		if hand!="chord":
+			glyph = glyph[0 if hand=="left" else 1]
+		label(glyph,x,645,24,c if call else ink)
 	label("Hollow = listen     /     Solid = strike     /     Gold = both",640,562,27,white,6)
 	if t.foreground:
 		image(t.foreground,640,360,1280,720)

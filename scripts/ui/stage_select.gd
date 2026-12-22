@@ -1,6 +1,8 @@
 class_name StageSelect
 extends ParadeCast
 
+var gamepad: bool = false
+
 var roster: Array[StageConfig] = []
 var prefs: Preferences
 var choosing: bool
@@ -128,7 +130,10 @@ func _hub() -> void:
 		else:
 			_poster(i,item)
 		back()
-	label("1    2    3     /     Switch modes with Q or E",640,690,20,white if tab==1 else ink)
+	if gamepad:
+		pad_legend(["LB / RB","Modes","A","Play","B","Title"],694)
+	else:
+		label("1    2    3     /     Switch modes with Q or E",640,690,20,white if tab==1 else ink)
 	palette(base)
 
 func _record(item: StageConfig) -> String:

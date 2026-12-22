@@ -52,8 +52,8 @@ func _draw() -> void:
 		if e.type=="twin":
 			var twin: Vector2 = ArcadeChart.point(e,true)
 			draw_line(center,twin,t.primary,6)
-			seal(twin,"X",closing,t.primary)
-		seal(center,"Z" if e.type=="twin" else str(i%8+1),closing,t.primary if e.type=="twin" else t.secondary)
+			seal(twin,"A" if gamepad else "X",closing,t.primary)
+		seal(center,("X" if gamepad else "Z") if e.type=="twin" else str(i%8+1),closing,t.primary if e.type=="twin" else t.secondary)
 		if e.type=="slider" and not judge.slider.is_empty() and judge.slider.event==e:
 			brush(center,judge.radius*1.32,t.primary)
 	if age<t.feedback_sec and not last_event.is_empty():
@@ -76,7 +76,10 @@ func _draw() -> void:
 	label(config.title,262,56,34,ink)
 	label("%02d hit streak"%combo,680,56,24,ink)
 	var advice: String = "Hold and trace the moving seal" if config.options.get("landscape")=="river" else "Trace the line     /     Z + X on pairs"
-	label(config.hint if beat<8 else advice,640,680,21,ink,6,t.background)
+	if gamepad:
+		pad_legend(["Stick","Aim","A / X","Tap or hold","X + A","Pairs"],681)
+	else:
+		label(config.hint if beat<8 else advice,640,680,21,ink,6,t.background)
 	draw_line(Vector2(76,710),Vector2(76+1128*clampf(Conductor.song_time_sec/config.music.get_length(),0,1),710),t.primary,5)
 	if aim.is_finite():
 		oval(aim.x,aim.y,7,7,t.primary,2)

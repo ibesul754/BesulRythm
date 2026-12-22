@@ -72,3 +72,23 @@ func star(x: float, y: float, r: float, color: Color, turn: float = 0.0) -> void
 		poly([Vector2(0,-1.3),Vector2(.28,-.28),Vector2(1,0),Vector2(.28,.28),
 			Vector2(0,1.3),Vector2(-.28,.28),Vector2(-1,0),Vector2(-.28,-.28)],color)
 	back()
+
+# Keycaps are measured with the current cabinet font. Alternate button/verb.
+func pad_legend(parts: PackedStringArray, y: float, size: int = 21) -> void:
+	var widths: Array[float] = []
+	var width: float = 16.0
+	for i: int in parts.size():
+		var w: float = f.get_string_size(parts[i],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+		var segment: float = maxf(29,w+15) if i%2==0 else w+25
+		widths.append(segment)
+		width += segment
+	box(640,y,width,39,19,ink)
+	var x: float = 640-width/2+8
+	for i: int in parts.size():
+		var center: float = x+widths[i]/2
+		if i%2==0:
+			box(center,y,widths[i]-1,28,14 if parts[i].length()==1 else 7,white)
+			label(parts[i],center,y-1,size,ink)
+		else:
+			label(parts[i],center-2,y-1,size,white)
+		x += widths[i]

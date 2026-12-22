@@ -4,6 +4,10 @@ Twelve playable stages in three cabinets, built in typed GDScript. The songs, ef
 
 ![Beat Parade title parade](docs/title.png)
 
+**Xbox controller and Dev Mode** — [Controller map, Web export and Windows signing guide](XBOX_DEV_MODE.md). Open the project normally for desktop gamepad play.
+
+**No Windows PC?** Use the [Android to Xbox instructions](ANDROID_XBOX.md) to download the GitHub Actions package and sideload from your phone.
+
 ## Start playing
 
 Open `project.godot` in standard Godot 4.7.2, wait for the first import, then press **F5**. From the command line, run `godot --headless --import` once in this directory, then `godot`. No Python installation is needed to play.

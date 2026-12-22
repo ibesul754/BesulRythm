@@ -26,5 +26,120 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 
 [parade]
+tv_margin=0.05
+cursor_speed=2100.0
+cursor_snap=1.65
 stages=PackedStringArray("res://beatmaps/stage_01.json", "res://beatmaps/stage_02.json", "res://beatmaps/stage_03.json", "res://beatmaps/stage_04.json", "res://beatmaps/stage_05.json", "res://beatmaps/stage_06.json", "res://beatmaps/stage_07.json", "res://beatmaps/stage_08.json", "res://beatmaps/stage_09.json", "res://beatmaps/stage_10.json", "res://beatmaps/stage_11.json", "res://beatmaps/stage_12_custom.json")
 theme="res://resources/themes/parade.tres"
+
+[input]
+
+ui_accept={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":0), Object(InputEventKey,"device":-1,"keycode":4194309), Object(InputEventKey,"device":-1,"keycode":4194310), Object(InputEventKey,"device":-1,"keycode":32)]
+}
+
+ui_cancel={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":1), Object(InputEventKey,"device":-1,"keycode":4194305)]
+}
+
+ui_left={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":13), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":-1.0), Object(InputEventKey,"device":-1,"keycode":4194319)]
+}
+
+ui_right={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":14), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":1.0), Object(InputEventKey,"device":-1,"keycode":4194321)]
+}
+
+ui_up={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":11), Object(InputEventJoypadMotion,"device":-1,"axis":1,"axis_value":-1.0), Object(InputEventKey,"device":-1,"keycode":4194320)]
+}
+
+ui_down={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":12), Object(InputEventJoypadMotion,"device":-1,"axis":1,"axis_value":1.0), Object(InputEventKey,"device":-1,"keycode":4194322)]
+}
+
+mode_prev={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":9), Object(InputEventKey,"device":-1,"keycode":81)]
+}
+
+mode_next={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":10), Object(InputEventKey,"device":-1,"keycode":69)]
+}
+
+pause={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":6), Object(InputEventKey,"device":-1,"keycode":4194305)]
+}
+
+restart={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":4), Object(InputEventKey,"device":-1,"keycode":82)]
+}
+
+hand_left={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":2), Object(InputEventJoypadMotion,"device":-1,"axis":4,"axis_value":1.0), Object(InputEventJoypadButton,"device":-1,"button_index":9), Object(InputEventKey,"device":-1,"keycode":90), Object(InputEventKey,"device":-1,"keycode":65), Object(InputEventKey,"device":-1,"keycode":4194319)]
+}
+
+hand_right={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":0), Object(InputEventJoypadMotion,"device":-1,"axis":5,"axis_value":1.0), Object(InputEventJoypadButton,"device":-1,"button_index":10), Object(InputEventKey,"device":-1,"keycode":88), Object(InputEventKey,"device":-1,"keycode":68), Object(InputEventKey,"device":-1,"keycode":4194321)]
+}
+
+dash={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":0), Object(InputEventJoypadMotion,"device":-1,"axis":5,"axis_value":1.0), Object(InputEventJoypadButton,"device":-1,"button_index":10), Object(InputEventKey,"device":-1,"keycode":32), Object(InputEventKey,"device":-1,"keycode":4194325)]
+}
+
+vault_tap={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":0), Object(InputEventKey,"device":-1,"keycode":32)]
+}
+
+vault_hold={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadMotion,"device":-1,"axis":5,"axis_value":1.0), Object(InputEventKey,"device":-1,"keycode":32)]
+}
+
+vault_double={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":2), Object(InputEventJoypadButton,"device":-1,"button_index":10), Object(InputEventKey,"device":-1,"keycode":88)]
+}
+
+toggle_assist={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":3), Object(InputEventKey,"device":-1,"keycode":65)]
+}
+
+toggle_foley={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":3), Object(InputEventKey,"device":-1,"keycode":77)]
+}
+
+move_left={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":13), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":-1.0), Object(InputEventKey,"device":-1,"keycode":4194319), Object(InputEventKey,"device":-1,"keycode":65)]
+}
+
+move_right={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":14), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":1.0), Object(InputEventKey,"device":-1,"keycode":4194321), Object(InputEventKey,"device":-1,"keycode":68)]
+}
+
+move_up={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":11), Object(InputEventJoypadMotion,"device":-1,"axis":1,"axis_value":-1.0), Object(InputEventKey,"device":-1,"keycode":4194320), Object(InputEventKey,"device":-1,"keycode":87)]
+}
+
+move_down={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":12), Object(InputEventJoypadMotion,"device":-1,"axis":1,"axis_value":1.0), Object(InputEventKey,"device":-1,"keycode":4194322), Object(InputEventKey,"device":-1,"keycode":83)]
+}

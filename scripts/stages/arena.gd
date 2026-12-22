@@ -66,7 +66,7 @@ func _draw() -> void:
 		var x: int = 58+i*28
 		poly([Vector2(x,692),Vector2(x+10,665),Vector2(x+31,665),Vector2(x+21,692)],t.primary if i<arena.hp else t.leaf)
 	label("GRAZE   %02d"%judge.grazes,1118,678,24,white)
-	label(config.hint if beat<8 else ("DASH READY" if beat-arena.dash_at>=config.options.cooldown else "RECHARGING"),640,679,23,t.accent)
+	label(("Stick   Move    /    A   RT   RB   Dash" if gamepad else config.hint) if beat<8 else ("DASH READY" if beat-arena.dash_at>=config.options.cooldown else "RECHARGING"),640,679,23,t.accent)
 	draw_rect(Rect2(55,709,1170*clampf(Conductor.song_time_sec/config.music.get_length(),0,1),5),t.primary)
 	if t.foreground:
 		image(t.foreground,640,360,1280,720)

@@ -1,6 +1,8 @@
 class_name StageView
 extends ParadeCast
 
+var gamepad: bool = false
+
 var calls: Array[float] = []
 var config: StageConfig
 var cast: Array[StageConfig]

@@ -1,0 +1,134 @@
+using System;
+using System.Globalization;
+using Microsoft.Web.WebView2.Core;
+using Windows.ApplicationModel.Activation;
+using Windows.Gaming.Input;
+using Windows.UI.Core;
+using Windows.UI.ViewManagement;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
+using WebView2 = Microsoft.UI.Xaml.Controls.WebView2;
+
+namespace BeatParade
+{
+    sealed partial class App : Application
+    {
+        const string Host = "beatparade.example";
+        WebView2 browser;
+        bool ready;
+        string previous;
+        readonly DispatcherTimer poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(8) };
+
+        public App()
+        {
+            InitializeComponent();
+            RequiresPointerMode = ApplicationRequiresPointerMode.WhenRequested;
+            ApplicationViewScaling.TrySetDisableLayoutScaling(true);
+            ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.FullScreen;
+            // The package contains only trusted local content. A controller press
+            // alone does not count as a DOM gesture for Web Audio.
+            Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling");
+            Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF1F1D24");
+            poll.Tick += PollController;
+        }
+
+        protected override async void OnLaunched(LaunchActivatedEventArgs args)
+        {
+            if (args.PrelaunchActivated) return;
+            var window = Window.Current;
+            if (browser != null) { window.Activate(); return; }
+            var view = ApplicationView.GetForCurrentView();
+            view.SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow);
+            var status = new TextBlock {
+                Text = "BEAT PARADE!     /     Loading the arcade…",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(96),
+                FontSize = 32, Foreground = new SolidColorBrush(Windows.UI.Colors.White)
+            };
+            var panel = new Grid { Background = new SolidColorBrush(Windows.UI.Colors.Black) };
+            panel.Children.Add(status);
+            window.Content = panel;
+            window.Activate();
+            view.TryEnterFullScreenMode();
+            SystemNavigationManager.GetForCurrentView().BackRequested += (s, e) => e.Handled = true;
+            try
+            {
+                browser = new WebView2();
+                await browser.EnsureCoreWebView2Async();
+                var core = browser.CoreWebView2;
+                core.Settings.AreDefaultContextMenusEnabled = false;
+                core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+                core.Settings.IsZoomControlEnabled = false;
+                core.Settings.IsStatusBarEnabled = false;
+                core.Settings.IsWebMessageEnabled = true;
+                core.SetVirtualHostNameToFolderMapping(Host, "www", CoreWebView2HostResourceAccessKind.Deny);
+                core.NavigationStarting += (s, e) => {
+                    ready = false;
+                    poll.Stop();
+                    e.Cancel = !Local(e.Uri);
+                };
+                core.NewWindowRequested += (s, e) => e.Handled = true;
+                core.NavigationCompleted += (s, e) => {
+                    if (!e.IsSuccess) {
+                        browser.Visibility = Visibility.Collapsed;
+                        status.Text = "Could not open www/index.html. " + e.WebErrorStatus;
+                    }
+                };
+                // The game owns navigation. Avoid double dispatch via the browser
+                // gamepad API and the Xbox focus/cursor system.
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(@"
+                    window.beatParadeXbox = true;
+                    chrome.webview.addEventListener('message', event => {
+                        if (Array.isArray(event.data) && window.beatPad) window.beatPad(...event.data);
+                    });
+                    window.addEventListener('contextmenu', e => e.preventDefault());");
+                core.WebMessageReceived += (s, e) => {
+                    if (!Local(e.Source) || e.WebMessageAsJson != "\"ready\"") return;
+                    ready = true;
+                    previous = null;
+                    poll.Start();
+                };
+                window.VisibilityChanged += (s, e) => {
+                    if (!ready) return;
+                    if (e.Visible) {
+                        previous = null;
+                        poll.Start();
+                        browser.Focus(FocusState.Programmatic);
+                    } else {
+                        poll.Stop();
+                        core.PostWebMessageAsJson("[0,0,0,0,0]");
+                    }
+                };
+                panel.Children.Add(browser);
+                browser.Focus(FocusState.Programmatic);
+                core.Navigate("https://" + Host + "/index.html");
+            }
+            catch (Exception error)
+            {
+                if (browser != null) browser.Visibility = Visibility.Collapsed;
+                status.Text = "WebView2 could not start. Check Xbox OS and runtime dependencies.\n" + error.Message;
+            }
+        }
+
+        static bool Local(string url)
+        {
+            return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && uri.Scheme == "https" && uri.Host == Host && uri.IsDefaultPort;
+        }
+
+        void PollController(object sender, object args)
+        {
+            if (!ready) return;
+            var pads = Gamepad.Gamepads;
+            var p = pads.Count == 0 ? default(GamepadReading) : pads[0].GetCurrentReading();
+            // Windows left Y points up. Godot positive Y points down. Keep both
+            // triggers in one packet so simultaneous slams share one sample.
+            var packet = string.Format(CultureInfo.InvariantCulture, "[{0},{1:F3},{2:F3},{3:F3},{4:F3}]",
+                (uint)p.Buttons, p.LeftThumbstickX, -p.LeftThumbstickY, p.LeftTrigger, p.RightTrigger);
+            if (previous == packet) return;
+            browser.CoreWebView2.PostWebMessageAsJson(packet);
+            previous = packet;
+        }
+    }
+}

@@ -168,12 +168,12 @@ func _timeout_chord(note: Dictionary) -> Dictionary:
 	late_hand = note
 	return _record(note,"half",note.error)
 
-func strike(time: float, hand: int, aim: Vector2, touch: bool = false, pad: String = "") -> Dictionary:
+func strike(time: float, hand: int, aim: Vector2, touch: bool = false, pad: String = "", trigger_chord: bool = false) -> Dictionary:
 	# Keyboard twins share the cursor. Two fingers must occupy opposite seals.
 	if not held.is_empty():
 		return {}
 	if not pending.is_empty():
-		if hand<0 or pad=="hold":
+		if hand<0 or (pad=="hold" and not trigger_chord):
 			return {}
 		var spread: float = (time-pending.first)*1000.0
 		if spread > sync_ms+.000001:
@@ -217,7 +217,9 @@ func strike(time: float, hand: int, aim: Vector2, touch: bool = false, pad: Stri
 		strays += 1
 		return {"grade":"miss","stray":true}
 	var event: Dictionary = nearest.event
-	if event.type=="chord" and (hand<0 or pad=="hold"):
+	# The controller's right trigger doubles as a slam hand. Touch HOLD
+	# remains exclusively a sustain, including on a pending second edge.
+	if event.type=="chord" and (hand<0 or (pad=="hold" and not trigger_chord)):
 		return _record(nearest,"miss",delta_ms)
 	if pad!="" and event.type!="chord":
 		var expected: String = "hold" if event.type=="hold_start" else event.get("gesture","tap")

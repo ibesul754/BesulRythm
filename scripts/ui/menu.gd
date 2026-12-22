@@ -119,7 +119,7 @@ func _heist_button(item: Choice,focus: bool) -> void:
 	back()
 	HeistPrint.strip(self,w+6,h+6,white)
 	HeistPrint.strip(self,w,h,ink)
-	var fill: Color = t.primary if focus or item.color==t.primary else white
+	var fill: Color = t.primary if focus or (selected<0 and item.color==t.primary) else white
 	HeistPrint.strip(self,w-9,h-9,fill)
 	var fg: Color = ink if fill==white else white
 	if item.icon=="pause":

@@ -4,6 +4,9 @@ enum Screen { TITLE, SELECT, PLAY, PAUSE, RESULTS, CALIBRATE, SAVED, SETTINGS }
 
 @onready var world: Node2D = $Stage
 @onready var lobby: StageSelect = $Lobby
+var pad: ParadePad = ParadePad.new()
+var bridge: XboxBridge = XboxBridge.new()
+var using_pad: bool = false
 var tab: int = 0
 var visible_ids: Array[int] = []
 var pointer_pos: Vector2 = Vector2(640,360)
@@ -40,6 +43,9 @@ var latch_at: float = INF
 
 func _ready() -> void:
 	Input.use_accumulated_input = false
+	bridge.attach(_pad_input)
+	if bridge.active or OS.has_feature("xbox_web"):
+		_set_pad(true)
 	for file: String in ProjectSettings.get_setting("parade/stages"):
 		roster.append(StageConfig.open(file))
 	stage = roster[0]
@@ -100,12 +106,16 @@ func _launch(index: int) -> void:
 
 func _play() -> void:
 	screen = Screen.PLAY
+	for item: StageConfig in roster:
+		if item!=stage:
+			item.release_song()
 	palette(stage.theme)
 	if view:
 		view.free()
 	view = stage.scene.instantiate() as StageView
 	world.add_child(view)
 	view.setup(stage,roster)
+	view.gamepad = using_pad
 	Conductor.lookahead_sec = stage.lookahead_ms*.001
 	judge = Judgment.new()
 	judge.setup(stage.events,stage.bpm,stage.windows)
@@ -117,7 +127,8 @@ func _play() -> void:
 	paused_trace = false
 	move_touch = -1
 	touch_axis = Vector2.ZERO
-	pointer_pos = get_global_mouse_position()
+	pointer_pos = ArcadeChart.FIELD.get_center() if using_pad else get_global_mouse_position()
+	pad.velocity = Vector2.ZERO
 	view.bind(judge)
 	_volume()
 	Conductor.global_offset_sec = prefs.global_offset_ms*.001
@@ -319,7 +330,7 @@ func _layout() -> void:
 				button("assist","Cue Assist  " + ("ON" if prefs.assist else "OFF"),1085,53,190,51,t.secondary if prefs.assist else white,23)
 			if stage.mode=="vault":
 				button("mute","SFX OFF" if prefs.heist_muted else "SFX ON",1088,53,146,63,white,27)
-			button("pause","",1225,53,68 if stage.mode=="vault" else 55,63 if stage.mode=="vault" else 55,white,24,"pause")
+			button("pause","Start" if using_pad else "",1226,53,84 if using_pad else 55,56,white,21,"" if using_pad else "pause")
 		Screen.PAUSE:
 			button("resume","Resume",640,297,300,70,t.primary,37,"play")
 			button("retry","Restart",640,384,300,64,white if stage.mode=="vault" else t.accent)
@@ -344,6 +355,13 @@ func _layout() -> void:
 					button(str(i)+str(side),"",787+side*102,241+i*79,51,51,t.accent,24,"plus" if side>0 else "minus")
 			button("assist","Cue Assist  " + ("ON" if prefs.assist else "OFF"),640,482,308,62,t.secondary)
 			button("title","Done",640,567,236,62,t.primary)
+
+	if using_pad and screen==Screen.TITLE:
+		for item: Choice in buttons:
+			item.center.y = 619
+	if using_pad and screen!=Screen.PLAY:
+		keyboard = true
+		selected = 0
 
 func _action(id: String) -> void:
 	if id.begins_with("tab_"):
@@ -389,6 +407,14 @@ func _action(id: String) -> void:
 			prefs.save()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
+		event = make_input_local(event)
+		if not event is InputEventMouseMotion or event.relative.length_squared()>1:
+			_set_pad(false)
+		elif using_pad:
+			return
+	elif event is InputEventKey and event.pressed:
+		_set_pad(false)
 	if wipe>0:
 		return
 	if screen==Screen.SELECT and event is InputEventKey and event.pressed and not event.echo:
@@ -454,6 +480,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_action(buttons[clicked].id)
 
 func _process(delta: float) -> void:
+	if using_pad:
+		_navigate(delta)
 	if wipe>0:
 		var previous: float = wipe
 		wipe += minf(delta,.05)*2.25
@@ -490,6 +518,8 @@ func _process(delta: float) -> void:
 					_results()
 					return
 			if stage.mode=="flow":
+				if using_pad:
+					pointer_pos = pad.aim(pointer_pos,delta,judge,beat,stage.options.approach)
 				view.aim = pointer_pos
 				_trace(true)
 			_expire(Conductor.song_time_sec)
@@ -551,7 +581,7 @@ func _draw() -> void:
 						HeistPrint.tape(self,640,166,379,80,-.08,ink,white,"ON HOLD",59)
 					else:
 						label("Paused",640,181,76,t.accent,9)
-					label("R   Restart      /      Esc   Resume",640,235,23,ink)
+					label("View   Restart      /      Start   Resume" if using_pad else "R   Restart      /      Esc   Resume",640,235,23,ink)
 				Screen.SETTINGS:
 					label("Settings",640,155,62,t.accent,8)
 					for i: int in 3:
@@ -564,10 +594,19 @@ func _draw() -> void:
 		palette(roster[visible_ids[0]].theme)
 		skin = roster[visible_ids[0]].mode
 	draw_buttons(skin)
+	if using_pad:
+		_pad_prompts()
 	if screen==Screen.SELECT:
 		palette(home)
 	if wipe>0:
 		_transition()
+	if get_viewport().canvas_transform.origin.x>0:
+		# Clip oversize scenery and camera punches to the TV frame.
+		var matte: Color = home.ink
+		for x: int in [-240,1280]:
+			draw_rect(Rect2(x,-150,240,1020),matte)
+		for y: int in [-150,720]:
+			draw_rect(Rect2(0,y,1280,150),matte)
 
 func _folio(w: float,h: float) -> void:
 	var bounds: Rect2 = Rect2(640-w/2,360-h/2,w,h)
@@ -677,6 +716,8 @@ func _hud(pulse: float) -> void:
 			_burst(view.target.x,view.target.y,elapsed/t.feedback_sec,c,1.38 if loud else 1.0)
 	if prefs.assist:
 		_guide(beat,pulse)
+	elif using_pad:
+		pad_legend(["A / RT","Right","X / LT","Left","Y","Cue Assist"],682)
 	else:
 		_footer(controls)
 
@@ -765,7 +806,10 @@ func _calibration(pulse: float) -> void:
 	label(str(samples.size()),640,332,65,ink)
 	for i: int in stage.calibration_taps:
 		oval(640+(i-(stage.calibration_taps-1)*.5)*38,438,13,13,t.primary if i<samples.size() else white,4)
-	label(controls,640,485,25,ink)
+	if using_pad:
+		pad_legend(["A","Tap along"],482)
+	else:
+		label(controls,640,485,25,ink)
 
 func _score(pulse: float) -> void:
 	if stage.mode=="vault":
@@ -820,6 +864,8 @@ func _change_tab(index: int) -> void:
 	lobby.focus = -1
 
 func _axis() -> Vector2:
+	if using_pad:
+		return pad.axis()
 	var axis: Vector2 = Vector2(
 		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
@@ -899,12 +945,15 @@ func _arcade_input(event: InputEvent) -> bool:
 	if Conductor.song_beat<stage.count_in:
 		return true
 	_expire(now)
+	_strike_arcade(now,hand,token,touch)
+	return true
+
+func _strike_arcade(now: float,hand: int,token: int,touch: bool) -> void:
 	var entry: Dictionary = judge.strike(now,hand,pointer_pos,touch)
 	if drag_id==-1 and not judge.slider.is_empty():
 		drag_id = token
 		Conductor.sound(stage.sounds.hum)
 	_react(entry)
-	return true
 
 # Pointer capture keeps a hold attached to the finger that started it even
 # when it slides off the control. A chord still requires two separate downs.
@@ -990,3 +1039,168 @@ func _heist_results() -> void:
 			var x: float = 640+clampf(item.delta_ms/stage.windows[2],-1,1)*229
 			draw_line(Vector2(x,477),Vector2(x,490),white,2)
 	label("EARLY                          ON BEAT                          LATE",640,518,21,ink)
+
+func _set_pad(value: bool) -> void:
+	if value==using_pad:
+		return
+	using_pad = value
+	if value:
+		_enable_tv()
+		keyboard = true
+		if screen!=Screen.PLAY and (selected<0 or (screen==Screen.SELECT and selected>=visible_ids.size())):
+			selected = 0
+	else:
+		pad.nav = -1
+	if screen==Screen.TITLE:
+		for item: Choice in buttons:
+			item.center.y = 619 if value else 637
+	if screen==Screen.PLAY:
+		for item: Choice in buttons:
+			if item.id=="pause":
+				item.caption = "Start" if value else ""
+				item.icon = "" if value else "pause"
+				item.size.x = 84 if value else 55
+	lobby.gamepad = value
+	if view:
+		view.gamepad = value
+	controls = "A / X  or  RT / LT" if value else "Space  /  Z  /  Tap"
+
+func _enable_tv() -> void:
+	var margin: float = clampf(ProjectSettings.get_setting("parade/tv_margin",.05),0,.12)
+	var scale_factor: float = 1-2*margin
+	get_viewport().canvas_transform = Transform2D(0,Vector2.ONE*scale_factor,0,Vector2(1280,720)*margin)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and using_pad and screen==Screen.PLAY:
+		_pause(true)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		if not bridge.active:
+			_pad_input(event)
+		get_viewport().set_input_as_handled()
+
+func _pad_input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
+		pad.motion(event)
+		if pad.axis().length()>.23:
+			_set_pad(true)
+		if using_pad:
+			_navigate(0)
+		return
+	var token: int = pad.edge(event)
+	if token<0:
+		return
+	if not pad.down.has(token):
+		if screen in [Screen.PLAY,Screen.PAUSE]:
+			if stage.mode=="vault":
+				view.pads.owners.erase(token)
+			_release(token)
+			if token==drag_id:
+				if screen==Screen.PAUSE:
+					paused_trace = true
+				else:
+					_trace(false)
+		if using_pad:
+			_navigate(0)
+		return
+	_set_pad(true)
+	if wipe>0:
+		return
+	if event.is_action("restart") and screen in [Screen.PLAY,Screen.PAUSE,Screen.RESULTS]:
+		_play()
+	elif event.is_action("pause") and screen in [Screen.PLAY,Screen.PAUSE]:
+		_pause(screen==Screen.PLAY)
+	elif event.is_action("ui_cancel"):
+		match screen:
+			Screen.PLAY,Screen.PAUSE: _pause(screen==Screen.PLAY)
+			Screen.RESULTS: _select()
+			Screen.CALIBRATE,Screen.SAVED: _action("back")
+			Screen.SETTINGS,Screen.SELECT: _title()
+	elif screen==Screen.SELECT and (event.is_action("mode_prev") or event.is_action("mode_next")):
+		_change_tab(posmod(tab+(-1 if event.is_action("mode_prev") else 1),3))
+	elif screen==Screen.PLAY:
+		_pad_play(event,token)
+	elif screen==Screen.CALIBRATE:
+		if event.is_action("hand_left") or event.is_action("hand_right"):
+			_tap(token)
+	elif event.is_action("ui_accept"):
+		var focus: int = maxi(0,selected)
+		var was_settings: bool = screen==Screen.SETTINGS
+		_action(buttons[focus].id)
+		if was_settings and screen==Screen.SETTINGS:
+			selected = focus
+	else:
+		_navigate(0)
+
+func _navigate(delta: float) -> void:
+	var direction: int = pad.direction()
+	var changed: bool = direction!=pad.nav
+	pad.nav = direction
+	if direction<0 or wipe>0 or screen in [Screen.PLAY,Screen.CALIBRATE]:
+		return
+	pad.repeat_in -= delta
+	if not changed and pad.repeat_in>0:
+		return
+	pad.repeat_in = .32 if changed else .13
+	var step: int = -1 if direction%2==0 else 1
+	keyboard = true
+	if screen==Screen.SELECT:
+		if direction>=2 and tab==0:
+			step *= 4
+		selected = posmod(selected+step,visible_ids.size())
+	elif screen==Screen.TITLE:
+		const ORDER: Array[int] = [1,0,2]
+		selected = ORDER[posmod(ORDER.find(selected)+step,3)]
+	elif screen==Screen.SETTINGS:
+		if direction>=2:
+			var row: int = posmod((selected>>1 if selected<6 else selected-3)+step,5)
+			selected = row*2+(selected%2) if row<3 else row+3
+		elif selected<6:
+			selected = selected^1
+	else:
+		selected = posmod(selected+step,buttons.size())
+
+func _pad_play(event: InputEvent,token: int) -> void:
+	if stage.mode=="arena":
+		if event.is_action("dash"):
+			Conductor.sample()
+			view.arena.advance(Conductor.song_beat,_axis())
+			view.arena.dash(Conductor.song_beat,_axis())
+		return
+	if stage.mode=="echo" and event.is_action("toggle_assist"):
+		_action("assist")
+		return
+	if stage.mode=="vault" and event.is_action("toggle_foley"):
+		_action("mute")
+		return
+	var left: bool = event.is_action("hand_left")
+	if not left and not event.is_action("hand_right"):
+		return
+	if stage.mode=="echo":
+		_tap(token)
+		return
+	var now: float = Conductor.sample()
+	if stage.mode=="vault":
+		_expire(now)
+		var index: int = 1 if event.is_action("vault_hold") else (2 if event.is_action("vault_double") else 0)
+		var gesture: String = HeistControls.PADS[index]
+		if not event.is_action("vault_tap") and index==0:
+			gesture = "slam"
+		view.pads.push(token,index,now)
+		if now<judge.notes.front().time-.15 or now>judge.notes.back().time+.15:
+			return
+		var entry: Dictionary = judge.strike(now,int(not left),Vector2.ZERO,false,gesture,true)
+		if entry.get("event",{}).get("type")=="hold_start" and not judge.held.is_empty():
+			holder = token
+		_react(entry)
+	elif Conductor.song_beat>=stage.count_in:
+		_expire(now)
+		_strike_arcade(now,int(not left),token,false)
+
+func _pad_prompts() -> void:
+	match screen:
+		Screen.TITLE: pad_legend(["D-Pad","Move","A","Select"],697)
+		Screen.RESULTS: pad_legend(["A","Select","B","Stages","View","Retry"],690)
+		Screen.PAUSE,Screen.SAVED,Screen.SETTINGS: pad_legend(["A","Select","B","Back"],680)
+		Screen.CALIBRATE: pad_legend(["B","Cancel"],680)

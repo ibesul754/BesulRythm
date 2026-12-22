@@ -87,7 +87,7 @@ func advance(b: float,axis: Vector2) -> void:
 	for i: int in steps:
 		time += dt
 		var dashing: bool = time>=dash_at and time-dash_at<chart.options.dash_beats
-		var velocity: Vector2 = dash_vector*1060 if dashing else axis.normalized()*chart.options.speed
+		var velocity: Vector2 = dash_vector*1060 if dashing else axis.limit_length()*chart.options.speed
 		hero += velocity*dt*60/chart.bpm
 		hero = hero.clamp(FIELD.position+Vector2.ONE*SIZE,FIELD.end-Vector2.ONE*SIZE)
 		if dashing:

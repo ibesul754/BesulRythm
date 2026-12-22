@@ -17,7 +17,14 @@ var events: Array[Dictionary] = []
 var windows: Array[float] = Judgment.DEFAULT_WINDOWS.duplicate()
 var theme: ThemeConfig
 var characters: Array[CharacterConfig] = []
-var music: AudioStream
+# Keep the roster light. Only the selected song needs a decoded stream.
+var music: AudioStream:
+	get:
+		if not music:
+			music = asset(options.audio_path) as AudioStream
+			if not music or music.get_length()<=0:
+				music = silence(minf(600,(events.back().beat+4.0)*60.0/bpm))
+		return music
 var menu: AudioStream
 var sounds: Dictionary = {}
 var lookahead_ms: float = 85.0
@@ -195,13 +202,13 @@ static func open(path: String) -> StageConfig:
 	for key: String in ["left","right","chord","hum","zap","dash","graze","tap","double","hold_tick"]:
 		if not stage.sounds.get(key):
 			stage.sounds[key] = stage.sounds.perfect
-	stage.music = asset(data.audio_path) as AudioStream
-	if not stage.music or stage.music.get_length() <= 0:
-		stage.music = silence(minf(600, (stage.events.back().beat + 4.0) * 60.0 / stage.bpm))
 	stage.menu = asset(data.get("menu_path","res://assets/audio/music/menu.wav")) as AudioStream
 	if not stage.menu or stage.menu.get_length() <= 0:
 		stage.menu = stage.music
 	return stage
+
+func release_song() -> void:
+	music = null
 
 static func silence(seconds: float) -> AudioStreamWAV:
 	var wav: AudioStreamWAV = AudioStreamWAV.new()

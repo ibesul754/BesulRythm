@@ -220,7 +220,7 @@ func _note(e: Dictionary,x: float) -> void:
 			Print.strip(self,112,163,white,.24)
 			Print.strip(self,99,154,red,.24)
 			Print.cut(self,[-81,36,-27,-48,-29,-23,84,-54,38,39,35,12],ink)
-			label("Z+X",0,-5,43,white,6)
+			label("LT+RT" if gamepad else "Z+X",0,-5,34 if gamepad else 43,white,6)
 		_:
 			Print.spark(self,0,0,45,.14,white)
 			Print.spark(self,0,0,35,.14,red)
@@ -262,6 +262,17 @@ func _hud() -> void:
 		hint = "GETAWAY COMPLETE"
 	elif judge.fever:
 		hint = "ALL-OUT FEVER    /    DOUBLE TAKE"
+	if gamepad:
+		if not judge.held.is_empty():
+			hint = "LIFT RT AT THE ARROW"
+		elif upcoming()=="chord":
+			hint = "SLAM     LT + RT    /    LB + RB"
+		elif upcoming()=="double":
+			hint = "DOUBLE     X   X    /    RB   RB"
+		elif upcoming()=="hold_start":
+			hint = "HOLD RT     /     LIFT AT THE ARROW"
+		elif beat<=final_beat+.28:
+			hint = "A    TAP        RT    HOLD        X    DOUBLE"
 	Print.tape(self,944,500,514,37,-.127,white,ink,hint,22)
 	draw_rect(Rect2(0,713,1280*clampf(beat/final_beat,0,1),7),red)
 
@@ -272,6 +283,9 @@ func upcoming() -> String:
 	return ""
 
 func _controls() -> void:
+	if gamepad:
+		Print.tape(self,889,616,618,65,-.074,ink,white,"LT + RT     SLAM          Y     SOUND",36)
+		return
 	for i: int in 3:
 		var pos: Vector2 = HeistControls.CENTERS[i]
 		var down: float = pads.pressure(i,Conductor.song_time_sec)

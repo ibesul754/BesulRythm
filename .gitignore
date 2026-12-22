@@ -1,2 +1,12 @@
 .godot/
 *.tmp
+/xbox_uwp/bin/
+/xbox_uwp/obj/
+/xbox_uwp/AppPackages/
+/xbox_uwp/dist/
+/xbox_uwp/www/*
+!/xbox_uwp/www/.gitkeep
+/xbox_uwp/*.user
+/xbox_uwp/.vs/
+*.pfx
+*.p12

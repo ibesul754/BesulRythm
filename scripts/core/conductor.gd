@@ -35,10 +35,13 @@ var _slot: int = 0
 
 func _ready() -> void:
 	process_priority = -100
+	# Web samples lack reliable playback position. Use the mixer clock on all targets.
+	player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(player)
 	player.finished.connect(_finish)
 	for i: int in 16:
 		var voice: AudioStreamPlayer = AudioStreamPlayer.new()
+		voice.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		add_child(voice)
 		_sounds.append(voice)
 
