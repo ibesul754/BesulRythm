@@ -8,6 +8,8 @@ This is a Windows build kit for a personal sideload. Godot 4.7.2 exports a singl
 
 The Web preset packages two browser adapters. GDScript still owns the game, controller mapping, drawing commands and judgment. PaperSurface sends one display list to Canvas 2D per frame. The small transparent WebGL canvas handles Godot input. Art is presented at 768×432, with a 640×360 fallback on slow devices, upscaled inside the 16:9 TV layout. Web Audio schedules decoded music and effects on the audio device clock. The original Godot rendering and mixer paths remain active on Android and desktop.
 
+If the app is hidden or the active controller disconnects, play pauses. Release all controls on reconnect, then press Menu. Both arenas keep the dash direction and recharge status visible. The optional chart property `dash_buffer_ms` defaults to 80 for gamepad input. Set it to 0 to require a fully recharged dash. The Xbox canvas adapts between 640×360, 768×432 and 960×540 and scales to the TV.
+
 For diagnostics press Y during Prism Riot! or Monolith Zero! to show FPS and song time. On a cold launch hold LB to use the system compositor instead of requesting software compositing. This is useful if the WebView2 runtime has display issues. Calibrate again after changing audio or video setup.
 
 ## 1. Prepare Windows

@@ -11,6 +11,8 @@ var send: Callable
 var mask: int = 0
 var axes: Array[float] = [0,0,0,0]
 var active: bool = false
+signal interrupted
+var waiting_for_neutral: bool = false
 
 func attach(receiver: Callable) -> void:
 	send = receiver
@@ -26,6 +28,19 @@ func read(values: Array) -> void:
 	if values.size()!=5:
 		return
 	var buttons: int = int(values[0])
+	if buttons<0:
+		if waiting_for_neutral:
+			return
+		waiting_for_neutral = true
+		interrupted.emit()
+		# Release held actions only after the song is paused.
+		values = [0,0,0,0,0]
+		buttons = 0
+	elif waiting_for_neutral:
+		# The button that wakes a controller must not resume or restart.
+		if buttons!=0 or Vector2(values[1],values[2]).length()>.22 or maxf(values[3],values[4])>.25:
+			return
+		waiting_for_neutral = false
 	# The trigger axes come after stick and digital direction edges.
 	for i: int in 2:
 		_axis(i,float(values[i+1]))

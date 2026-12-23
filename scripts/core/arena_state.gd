@@ -7,6 +7,8 @@ var hero: Vector2 = Vector2(640,475)
 var direction: Vector2 = Vector2.RIGHT
 var dash_vector: Vector2
 var dash_at: float = -INF
+var queued_direction: Vector2 = Vector2.ZERO
+var first_pending: int = 0
 var safe_until: float = -INF
 var graze_at: float = -INF
 var hurt_at: float = -INF
@@ -28,9 +30,18 @@ func effect(id: String) -> void:
 	if sound.is_valid():
 		sound.call(id)
 
+func request_dash(b: float,axis: Vector2) -> void:
+	# Keep a press in the last 80 ms of recharge, even between video frames.
+	var remaining: float = dash_at+chart.options.cooldown-b
+	if remaining>0 and remaining<=chart.options.get("dash_buffer_ms",80)*chart.bpm/60000.0:
+		queued_direction = axis.normalized() if axis!=Vector2.ZERO else direction
+	else:
+		dash(b,axis)
+
 func dash(b: float,axis: Vector2) -> bool:
-	if b-dash_at<chart.options.cooldown or hp<=0:
+	if b<dash_at+chart.options.cooldown or hp<=0:
 		return false
+	queued_direction = Vector2.ZERO
 	dash_at = b
 	dash_vector = axis.normalized() if axis.length_squared()>0 else direction
 	safe_until = maxf(safe_until,b+chart.options.dash_beats)
@@ -86,6 +97,8 @@ func advance(b: float,axis: Vector2) -> void:
 	var dt: float = (b-time)/steps
 	for i: int in steps:
 		time += dt
+		if queued_direction!=Vector2.ZERO and time>=dash_at+chart.options.cooldown:
+			dash(dash_at+chart.options.cooldown,queued_direction)
 		var dashing: bool = time>=dash_at and time-dash_at<chart.options.dash_beats
 		var velocity: Vector2 = dash_vector*1060 if dashing else axis.limit_length()*chart.options.speed
 		hero += velocity*dt*60/chart.bpm
@@ -94,13 +107,16 @@ func advance(b: float,axis: Vector2) -> void:
 			trail.push_front(hero)
 		if trail.size()>18 or (not dashing and not trail.is_empty()):
 			trail.pop_back()
-		for j: int in chart.events.size():
+		# Beatmaps are ordered. Overlapping hazards can finish out of order.
+		for j: int in range(first_pending,chart.events.size()):
 			var e: Dictionary = chart.events[j]
-			if e.type!="hazard" or cleared.has(j) or time<e.beat-e.warn:
+			if e.beat>time:
+				break
+			if e.type!="hazard" or cleared.has(j):
+				if j==first_pending:
+					first_pending += 1
 				continue
 			var u: float = (time-e.beat)/e.duration
-			if u<0:
-				continue
 			if u>1:
 				cleared[j] = true
 				score.arena_cleared += 1

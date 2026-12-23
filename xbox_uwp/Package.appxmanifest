@@ -4,7 +4,7 @@
          xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
          IgnorableNamespaces="uap mp">
   <!-- Local developer identity. Keep Publisher equal to the signing certificate subject. -->
-  <Identity Name="BeatParade.Dev" Publisher="CN=Beat Parade Dev" Version="1.1.0.0" ProcessorArchitecture="x64"/>
+  <Identity Name="BeatParade.Dev" Publisher="CN=Beat Parade Dev" Version="1.2.0.0" ProcessorArchitecture="x64"/>
   <mp:PhoneIdentity PhoneProductId="936409ac-39b7-4b8f-a767-a5127dc62a2e" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
   <Properties>
     <DisplayName>BEAT PARADE!</DisplayName>

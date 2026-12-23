@@ -2,6 +2,9 @@ extends StageView
 
 const FIELD: Rect2 = ArenaState.FIELD
 
+# Cache only the static display list. The camera still transforms it every frame.
+var grid_commands: PackedFloat32Array = []
+
 func illustrate() -> void:
 	if not arena:
 		return
@@ -15,13 +18,19 @@ func illustrate() -> void:
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
-		for x: int in range(0,1280,39):
-			paint_line(Vector2(x,109),Vector2(x,644),Color(white,.086),1)
-		for y: int in range(109,650,39):
-			paint_line(Vector2(0,y),Vector2(1280,y),Color(white,.086),1)
-		for i: int in range(0,430,3 if canvas else 1):
-			var p: Vector2 = Vector2(947+i%30*12,121+floorf(i/30.)*12)
-			paint_circle(p,1+i%30*.067,Color(white,.17))
+		if canvas and not grid_commands.is_empty():
+			commands.append_array(grid_commands)
+		else:
+			var start: int = commands.size()
+			for x: int in range(0,1280,39):
+				paint_line(Vector2(x,109),Vector2(x,644),Color(white,.086),1)
+			for y: int in range(109,650,39):
+				paint_line(Vector2(0,y),Vector2(1280,y),Color(white,.086),1)
+			for i: int in range(0,430,3 if canvas else 1):
+				var p: Vector2 = Vector2(947+i%30*12,121+floorf(i/30.)*12)
+				paint_circle(p,1+i%30*.067,Color(white,.17))
+			if canvas:
+				grid_commands = commands.slice(start)
 		if boss:
 			_monolith(phase,drop)
 		elif not override_actor(0,"idle",Vector2(640,373),Vector2(437,437)):
@@ -55,20 +64,36 @@ func illustrate() -> void:
 		_diamond(hero,17,white if beat>=arena.safe_until else t.accent)
 		_diamond(hero,7,ink)
 	arc(hero.x,hero.y,28,-PI*.5,TAU*clampf((beat-arena.dash_at)/config.options.cooldown,.01,1)-PI*.5,t.accent,3)
+	if gamepad:
+		# Preview the actual next dash direction, including a buffered dash.
+		var d: Vector2 = arena.queued_direction if arena.queued_direction!=Vector2.ZERO else arena.direction
+		var tip: Vector2 = hero+d*44
+		var side: Vector2 = d.orthogonal()*8
+		poly([tip,hero+d*32+side,hero+d*32-side],t.accent,2)
 	if beat-arena.graze_at<1:
-		label("GRAZE +",hero.x,hero.y-51,24,t.accent,6)
+		label("GRAZE +",clampf(hero.x,121,1159),maxf(140,hero.y-51),24,t.accent,6)
 	if beat-arena.hurt_at<.65:
 		paint_rect(FIELD,t.primary,false,12)
-		label("−1",hero.x,hero.y+51,30,t.primary,6)
+		label("−1",hero.x,minf(610,hero.y+51),30,t.primary,6)
 	label(config.title.to_upper(),212,51,41,white)
 	label("PHASE  /  %02d"%phase,608,53,26,t.accent)
 	if show_fps:
 		label("%d FPS    /    %.1f s"%[Engine.get_frames_per_second(),Conductor.song_time_sec],952,53,27,white)
+	elif gamepad:
+		label("Y   /   FPS",981,53,23,white)
 	for i: int in int(config.options.shield):
 		var x: int = 58+i*28
 		poly([Vector2(x,692),Vector2(x+10,665),Vector2(x+31,665),Vector2(x+21,692)],t.primary if i<arena.hp else t.leaf)
 	label("GRAZE   %02d"%judge.grazes,1118,678,24,white)
-	label(("Stick   Move    /    A   RT   RB   Dash" if gamepad else config.hint) if beat<8 else ("DASH READY" if beat-arena.dash_at>=config.options.cooldown else "RECHARGING"),640,679,23,t.accent)
+	var ready: bool = beat>=arena.dash_at+config.options.cooldown
+	var status: String = "DASH READY" if ready else "RECHARGING"
+	if arena.queued_direction!=Vector2.ZERO:
+		status = "DASH QUEUED"
+	if gamepad:
+		label("STICK / D-PAD    MOVE",430,678,24,white)
+		label("A / RT / RB    "+status,795,678,26,t.accent if ready else white)
+	else:
+		label(config.hint if beat<8 else status,640,679,23,t.accent)
 	paint_rect(Rect2(55,709,1170*clampf(Conductor.song_time_sec/config.music.get_length(),0,1),5),t.primary)
 	if t.foreground:
 		image(t.foreground,640,360,1280,720)

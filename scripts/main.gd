@@ -44,6 +44,7 @@ var latch_at: float = INF
 func _ready() -> void:
 	Input.use_accumulated_input = false
 	init_canvas()
+	bridge.interrupted.connect(_pad_interrupted)
 	bridge.attach(_pad_input)
 	if bridge.active or OS.has_feature("xbox_web"):
 		_set_pad(true)
@@ -153,6 +154,8 @@ func _pause(paused: bool) -> void:
 	screen = Screen.PAUSE if paused else Screen.PLAY
 	Conductor.pause(paused)
 	if paused:
+		if stage.mode=="arena":
+			view.arena.queued_direction = Vector2.ZERO
 		move_touch = -1
 		touch_axis = Vector2.ZERO
 	if not paused and paused_trace:
@@ -596,7 +599,10 @@ func illustrate() -> void:
 						HeistPrint.tape(self,640,166,379,80,-.08,ink,white,"ON HOLD",59)
 					else:
 						label("Paused",640,181,76,t.accent,9)
-					label("View   Restart      /      Start   Resume" if using_pad else "R   Restart      /      Esc   Resume",640,235,23,ink)
+					var hint: String = "View   Restart      /      Start   Resume" if using_pad else "R   Restart      /      Esc   Resume"
+					if bridge.waiting_for_neutral:
+						hint = "Reconnect controller and release controls"
+					label(hint,640,235,23,ink)
 				Screen.SETTINGS:
 					label("Settings",640,155,62,t.accent,8)
 					for i: int in 3:
@@ -1087,6 +1093,11 @@ func _enable_tv() -> void:
 	var scale_factor: float = 1-2*margin
 	get_viewport().canvas_transform = Transform2D(0,Vector2.ONE*scale_factor,0,Vector2(1280,720)*margin)
 
+func _pad_interrupted() -> void:
+	if screen==Screen.PLAY:
+		_pause(true)
+	pad.velocity = Vector2.ZERO
+
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and using_pad and screen==Screen.PLAY:
 		_pause(true)
@@ -1190,7 +1201,7 @@ func _pad_play(event: InputEvent,token: int) -> void:
 		if event.is_action("dash"):
 			Conductor.sample()
 			view.arena.advance(Conductor.song_beat,_axis())
-			view.arena.dash(Conductor.song_beat,_axis())
+			view.arena.request_dash(Conductor.song_beat,_axis())
 		return
 	if stage.mode=="echo" and event.is_action("toggle_assist"):
 		_action("assist")
@@ -1223,8 +1234,16 @@ func _pad_play(event: InputEvent,token: int) -> void:
 		_strike_arcade(now,int(not left),token,false)
 
 func _pad_prompts() -> void:
+	if screen in [Screen.PAUSE,Screen.RESULTS]:
+		# Cover the active game's HUD before drawing the menu controls.
+		paint_rect(Rect2(0,651,1280,69),ink)
 	match screen:
 		Screen.TITLE: pad_legend(["D-Pad","Move","A","Select"],697)
 		Screen.RESULTS: pad_legend(["A","Select","B","Stages","View","Retry"],690)
-		Screen.PAUSE,Screen.SAVED,Screen.SETTINGS: pad_legend(["A","Select","B","Back"],680)
+		Screen.PAUSE:
+			if stage.mode=="arena":
+				pad_legend(["Stick / D-Pad","Move","A / RT / RB","Dash","Y","FPS"],675)
+			else:
+				pad_legend(["A","Select","B","Resume"],680)
+		Screen.SAVED,Screen.SETTINGS: pad_legend(["A","Select","B","Back"],680)
 		Screen.CALIBRATE: pad_legend(["B","Cancel"],680)

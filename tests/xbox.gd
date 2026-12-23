@@ -205,6 +205,25 @@ func arena(index: int) -> void:
 	game.bridge.read([0,0,0,0,0])
 	tap(JOY_BUTTON_Y)
 	check(game.view.show_fps,"Y enables performance readout")
+	var ready: float = arena_state.dash_at+game.stage.options.cooldown
+	var bps: float = game.stage.bpm/60.0
+	arena_state.request_dash(ready-.12*bps,Vector2.DOWN)
+	check(arena_state.queued_direction==Vector2.ZERO,"early dash rejected")
+	arena_state.request_dash(ready-.06*bps,Vector2.DOWN)
+	check(arena_state.queued_direction==Vector2.DOWN,"buffer captures intended direction")
+	arena_state.advance(ready+.03,Vector2.LEFT)
+	check(arena_state.dash_vector==Vector2.DOWN and is_equal_approx(arena_state.dash_at,ready),"buffer fires on cooldown boundary")
+	check(arena_state.queued_direction==Vector2.ZERO,"dash consumed once")
+	game.bridge.read([64,.6,0,0,.9])
+	game.bridge.read([-1,0,0,0,0])
+	check(game.screen==game.Screen.PAUSE and not clock.is_playing,"host interruption pauses arena")
+	check(game.pad.down.is_empty() and game.pad.axis()==Vector2.ZERO,"disconnect clears controls")
+	game.bridge.read([4,0,0,0,0])
+	check(game.screen==game.Screen.PAUSE,"reconnection press cannot unpause")
+	game.bridge.read([0,0,0,0,0])
+	game.bridge.read([1,0,0,0,0])
+	game.bridge.read([0,0,0,0,0])
+	check(game.screen==game.Screen.PLAY and clock.is_playing,"neutral then Start resumes")
 
 func flow(index: int) -> void:
 	start(index)

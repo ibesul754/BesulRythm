@@ -21,8 +21,25 @@
         ctx.lineJoin = 'round';
     }
     resize(768);
-    // Frame rate is measured at actual presentation, never used for song timing.
-    let count = 0, started = performance.now();
+    // Ignore loading, app switches and single long stalls. Lower resolution
+    // quickly on sustained pressure and restore detail after steady headroom.
+    const widths=[640,768,960];
+    let tier=1, count=0, elapsed=0, last=0, fast=0;
+    function adapt(now) {
+        const dt=now-last;
+        last=now;
+        if (dt<=0 || dt>500) { count=elapsed=fast=0; return; }
+        elapsed+=dt;
+        if (++count<30) return;
+        const ms=elapsed/count;
+        count=elapsed=0;
+        fast=ms<18.5 ? fast+1 : 0;
+        if (ms>32 && tier>0) resize(widths[--tier]);
+        else if (fast>=6 && tier<widths.length-1) {
+            resize(widths[++tier]);
+            fast=0;
+        }
+    }
     function bytes(encoded) {
         if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded);
         const s = atob(encoded), a = new Uint8Array(s.length);
@@ -47,13 +64,7 @@
             textures[id]=image;
         },
         paint(data, labels) {
-            // Drop backing resolution on slower consoles without changing coordinates.
-            if (++count===60) {
-                const now=performance.now();
-                if (now-started>2000 && screen.width>640) resize(640);
-                started=now;
-                count=0;
-            }
+            adapt(performance.now());
             const v = new Float32Array(bytes(data).buffer), strings = JSON.parse(labels);
             const k=screen.width/1280;
             let i=0, text=0;

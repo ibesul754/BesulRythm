@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using Microsoft.Web.WebView2.Core;
 using Windows.ApplicationModel.Activation;
 using Windows.Gaming.Input;
@@ -18,6 +19,10 @@ namespace BeatParade
         WebView2 browser;
         bool ready;
         string previous;
+        // A negative mask cannot be a WGI button combination. It means the
+        // console released the pad (disconnect, shell or app switch).
+        const string Interrupted = "[-1,0,0,0,0]";
+        Gamepad currentPad;
         readonly DispatcherTimer poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(8) };
 
         public App()
@@ -103,7 +108,7 @@ namespace BeatParade
                         browser.Focus(FocusState.Programmatic);
                     } else {
                         poll.Stop();
-                        core.PostWebMessageAsJson("[0,0,0,0,0]");
+                        core.PostWebMessageAsJson(Interrupted);
                     }
                 };
                 panel.Children.Add(browser);
@@ -127,7 +132,18 @@ namespace BeatParade
         {
             if (!ready) return;
             var pads = Gamepad.Gamepads;
-            var p = pads.Count == 0 ? default(GamepadReading) : pads[0].GetCurrentReading();
+            // Keep the same controller if the OS reorders its list. Release
+            // the old controller before accepting the replacement's state.
+            if (pads.Count == 0 || (currentPad != null && pads[0] != currentPad && !pads.Contains(currentPad))) {
+                currentPad = null;
+                if (previous != Interrupted) {
+                    browser.CoreWebView2.PostWebMessageAsJson(Interrupted);
+                    previous = Interrupted;
+                }
+                return;
+            }
+            if (currentPad == null) currentPad = pads[0];
+            var p = currentPad.GetCurrentReading();
             // Windows left Y points up. Godot positive Y points down. Keep both
             // triggers in one packet so simultaneous slams share one sample.
             // Suppress noise at rest without dropping button edges or diagonals.
