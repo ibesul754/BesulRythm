@@ -25,11 +25,6 @@ func key(code: Key, down: bool = true, up: bool = true) -> void:
 		event.pressed = false
 		root.push_input(event,true)
 
-func move_cursor(point: Vector2) -> void:
-	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
-	motion.position = point
-	root.push_input(motion,true)
-
 # Test driver sees the same upcoming geometry as the warning overlay.
 # Pick a direction for the next fraction of a beat, and dash across blocked paths.
 var steer_at: float = 0
@@ -86,7 +81,7 @@ func run() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var index: int = int(args[0])-1 if not args.is_empty() else 0
 	var category: int = game.roster[index].category
-	key([KEY_1,KEY_2,KEY_3][category])
+	key([KEY_1,KEY_2,KEY_3,KEY_4][category])
 	for i: int in game.visible_ids.find(index):
 		key(KEY_RIGHT)
 	key(KEY_ENTER)
@@ -111,34 +106,22 @@ func run() -> void:
 	var limit: int = ceili(game.stage.music.get_length()*1000)+10000
 	var arena: bool = game.stage.mode=="arena"
 	var expected_events: int = clock._events.size()
-	var sliding: bool = false
 	while game.screen == game.Screen.PLAY and Time.get_ticks_msec()-start_ms < limit:
 		await process_frame
 		var now: float = clock.sample()
 		if arena:
 			steer(clock.song_beat)
-		if sliding:
-			if game.judge.slider.is_empty():
-				key(KEY_Z,false,true)
-				sliding = false
-			else:
-				var path: Dictionary = game.judge.slider.event
-				move_cursor(ArcadeChart.curve(path,(clock.song_beat-path.beat)/path.duration))
 		if cursor < notes.size() and now >= notes[cursor].time:
 			var kind: String = notes[cursor].event.type
-			if kind in ["circle","slider","twin"]:
-				move_cursor(ArcadeChart.point(notes[cursor].event))
-				sliding = kind=="slider"
-				key(KEY_Z,true,not sliding)
-				if kind=="twin":
-					key(KEY_X)
-			elif kind in ["left","right","chord"]:
-				if kind!="right":
+			if kind in ["left","right","chord","clash","counter","parry"]:
+				if kind not in ["right","counter"]:
 					key(KEY_Z,true,false)
-				if kind!="left":
+				if kind not in ["left","parry"]:
 					key(KEY_X)
-				if kind!="right":
+				if kind not in ["right","counter"]:
 					key(KEY_Z,false,true)
+			elif game.judge.duel and notes[cursor].event.get("gesture")=="double":
+				key(KEY_X)
 			elif kind=="hold_start":
 				key(KEY_X,true,false)
 			elif kind=="hold_end":
@@ -154,8 +137,15 @@ func run() -> void:
 		print("Shields left ",game.view.arena.hp," / ",game.stage.options.shield,", grazes ",game.judge.grazes)
 		check(game.view.arena.hp>0 and game.judge.arena_cleared==game.judge.arena_total,"survived entire arena")
 	else:
+		if game.judge.best != notes.size():
+			print("Combo ",game.judge.best," strays ",game.judge.strays)
+			for hit: Dictionary in game.judge.history:
+				if hit.grade!="perfect":
+					print(hit)
 		check(game.judge.best == notes.size() and game.judge.rank()=="SUPERB!","input and combo")
-	var beats: int = roundi(game.stage.music.get_length()*game.stage.bpm/60)
+	var beats: int = roundi((game.stage.music.get_length()+game.stage.offset_ms*.001)*game.stage.bpm/60)
+	if game.judge.duel:
+		beats = roundi(game.judge.duel.finish_beat+2)
 	check(abs(beat_count-beats)<=1,"no skipped or duplicate beats")
 	check(game.prefs.records[game.stage.id].grade==game.judge.rank(),"best grade stored")
 	game._action("cal")

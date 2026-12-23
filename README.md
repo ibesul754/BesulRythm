@@ -1,68 +1,51 @@
 # Beat Parade!
 
-Twelve playable stages in three cabinets, built in typed GDScript. The songs, effects, fonts and artwork are included. All stages are unlocked.
+Twenty-one playable stages in four categories, built in typed GDScript. The songs, effects, fonts and artwork are included. All stages are unlocked.
 
 ![Beat Parade title parade](docs/title.png)
 
 **Xbox controller and Dev Mode** — [Controller map, Web export and Windows signing guide](XBOX_DEV_MODE.md). Open the project normally for desktop gamepad play.
 
-**No Windows PC?** Use the [Android to Xbox instructions](ANDROID_XBOX.md) to download the GitHub Actions package and sideload from your phone.
+**No Windows PC?** [Download Xbox Update 4](https://github.com/ibesul754/BesulRythm/releases/download/xbox-update-4/Beat-Parade-Xbox.zip) and follow the [Android to Xbox instructions](ANDROID_XBOX.md) to install it from your phone.
 
 ## Start playing
 
-Open `project.godot` in standard Godot 4.7.2, wait for the first import, then press **F5**. From the command line, run `godot --headless --import` once in this directory, then `godot`. No Python installation is needed to play.
+Open `project.godot` with Godot 4.7.2, wait for import and press F5. The game ships with all music and effects. No Python installation is needed to play.
 
-Choose **Calibrate Audio** and tap ten clicks if you're using a new audio device. **Play** opens the arcade. Click a tab, press **1–3**, or switch with **Q / E** or **Tab**. Pick a card with the arrows and **Enter**, click it, or tap it. **Esc** pauses and **R** restarts.
+Use LB/RB or Q/E to switch modes, X/F to filter and Y/R for a surprise. In play, Menu or Escape pauses. View or R restarts. Pause includes live timing trim, SFX controls, hit timing feedback and slower practice rates.
 
-### 1 · Call & Response
+### CALL & RESPONSE
 
-![Eight sleeves including the custom track](docs/select.png)
+![Call & Response stage select](docs/select.png)
 
-In the first six stages let the plain cue dots pass. Answer two beats later when a face meets the white ring. Press **Space**, **Enter**, **Z**, **X**, the left mouse button or the touchscreen. Press **A** to toggle Cue Assist. For a hold, press on **H**, keep the same key, button or finger down through the bar, then release when the hollow end reaches the ring.
+01 Mochi Mambo! · 02 Tea Time Tide · 03 Disco Flip! · 04 Robo-Sweep! · 05 Skyline Courier! · 06 Encore Express! · 07 Twin-Drum Citadel! · 13 Sushi Shuffle! · 14 Thunder Bell!
 
-| Stage | BPM | Your part |
-| --- | ---: | --- |
-| 01 Mochi Mambo! | 120 | Answer the rabbits' mallet strokes |
-| 02 Tea Time Tide | 88 | Sip on beats and offbeats |
-| 03 Disco Flip! | 112 | Flip pancakes with quick pairs |
-| 04 Robo-Sweep! | 128 | Wind the key, then release to sweep |
-| 05 Skyline Courier! | 142 | Catch singles, pairs and triple deliveries |
-| 06 Encore Express! | 150 | Conduct a swing remix of taps, holds and bursts |
-| 07 Twin-Drum Citadel! | 156 | Listen to hollow notes, play the filled ones and strike gold with both hands |
-| 12 HEIST GROOVE! | 92 | Hit stars, charge ribbons, flip chevrons and slam the vault |
+Answer with A or Space. In Citadel and Thunder Bell use X/A or Z/X as two hands. Play both on gold.
 
-For **07**, play left with **Z / A / ←** and right with **X / D / →**. Strike both within 40 ms for chords. Touch either half or use two fingers together. A mouse can play a single lane by position. Use two keys or touch for slams.
+### DODGE & PULSE
 
-### 2 · Dodge & Pulse
+![Dodge & Pulse stage select](docs/dodge.png)
 
-![Dodge posters](docs/dodge.png)
+08 Prism Riot! · 09 Monolith Zero! · 15 Vector Surge! · 16 Kinetic Lattice! · 17 Eclipse Core!
 
-Move the diamond with **WASD** or the arrows. Dash with **Space / Shift**, or drag on the left half and tap on the right. A gold ring refills in two beats. Gold warnings mark the next attack. Cross crimson during a dash, or skim just outside it for a graze.
+Move with the left stick, D-pad or WASD. Dash with A, RB, RT or Space. Y toggles the FPS meter.
 
-| Stage | BPM | Your part |
-| --- | ---: | --- |
-| 08 Prism Riot! | 138 | Thread wall gaps, dodge lasers and dash through expanding rings |
-| 09 Monolith Zero! | 162 | Survive four phases of crossfire, saws and radial volleys |
+### BEAT BRAWL!
 
-### 3 · Tap & Flow
+![Beat Brawl! stage select](docs/brawl.png)
 
-![Brush posters](docs/flow.png)
+10 Iron Tempo! · 11 Brass Tyrant!
 
-Aim with the mouse. Tap **Z / X**, click or touch as the outer ring closes. Hold and follow the seal along an ink trail through its end. For linked red pairs, aim at either seal and press **Z + X** or both mouse buttons together. On touch, land one finger on each seal.
+Parry with A, LT or Z. Counter with X, RB or RT on a pad, X on keyboard. Use both triggers, A+X or Z+X for the clash. Ignore feints.
 
-| Stage | BPM | Your part |
-| --- | ---: | --- |
-| 10 Brushstroke Waltz! | 118 | Trace arcs and long river strokes in 3/4 |
-| 11 Ink Circle Rush! | 152 | Jump between triples, S curves and twin stamps |
+### ICONIC SOUNDTRACKS
 
-## Custom track
+![Iconic Soundtracks stage select](docs/soundtracks.png)
 
-![Heist Groove](docs/heist.png)
+12 HEIST GROOVE! · 18 Specialist · 19 Chase · 20 Memories of You · 21 Super Mario Theme
 
-**HEIST GROOVE!** is the last card of the first tab. Watch the stationary frame at the left. Press **Z**, **X**, either horizontal arrow or **Space** on a star. Hold the same key from the lightning bolt to the release arrow. Hit each linked chevron separately. Strike **Z + X** or **Left + Right** together on a slam.
+Price is the heist stage. Use A for taps, RT for sustains and X twice for doubles. Press both triggers together for chords. On keyboard use Z/X and hold Space for ribbons. On touch, TAP plus DOUBLE makes a chord. Chase uses the duel controls with extra holds and pairs.
 
-On screen, use **TAP**, keep **HOLD** down through the ribbon, or hit **DOUBLE** twice in rhythm. For a slam, touch **TAP + DOUBLE** together or press both mouse buttons over TAP. Twelve consecutive STEAL! or SLICK! ratings turn on double scoring. Toggle the quiet foley with **M** or the SFX button.
+[All charts, controls and tests](CUSTOMIZING.md) · [Soundtrack timing and sections](docs/SOUNDTRACKS.md)
 
-See the [music analysis](docs/TRACK.md) and [customization and testing guide](CUSTOMIZING.md). The uploaded track belongs to its respective rights holders. Check your distribution rights before sharing builds containing it.
-
-The included fonts are licensed under the SIL Open Font License. See [Lilita One](assets/fonts/OFL.txt), [Anton](assets/fonts/anton-OFL.txt) and [Kaisei Tokumin](assets/fonts/kaiseitokumin-OFL.txt).
+Music credits belong to the respective rights holders. Supplied recordings are separate from the original game artwork and code.

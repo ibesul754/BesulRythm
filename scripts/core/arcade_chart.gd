@@ -1,8 +1,7 @@
 class_name ArcadeChart
 extends RefCounted
 
-const FIELD: Rect2 = Rect2(84,134,1112,511)
-const SHAPES: Array[String] = ["laser","ring","saw","wall","burst"]
+const SHAPES: Array[String] = ["laser","ring","saw","wall","burst","diamond"]
 
 static func number(n: Variant) -> bool:
 	return (n is float or n is int) and is_finite(n)
@@ -20,21 +19,20 @@ static func valid_event(e: Dictionary, mode: String) -> bool:
 	match mode:
 		"vault":
 			match e.get("type"):
-				"tap","chord": return true
+				"tap","chord","call": return true
 				"hold": return number(e.get("duration")) and e.duration>0
 				"double": return number(e.get("spacing",.5)) and e.get("spacing",.5)>0
 			return false
 		"drums":
 			return e.get("type") in ["left","right","chord"] or (e.get("type")=="call" and e.get("hand") in ["left","right","chord"])
-		"flow":
-			if e.get("type")=="slider":
-				if not number(e.get("duration")) or e.duration<=0 or not e.get("path") is Array or e.path.size()<2 or e.path.size()>4:
-					return false
-				for p: Variant in e.path:
-					if not p is Array or p.size()!=2 or not unit(p[0]) or not unit(p[1]):
-						return false
-				return true
-			return unit(e.get("x")) and unit(e.get("y")) and (e.get("type")=="circle" or (e.get("type")=="twin" and unit(e.get("x2")) and unit(e.get("y2"))))
+		"brawl":
+			match e.get("type"):
+				"parry","counter","clash","feint": return true
+				"telegraph": return e.get("action") in ["parry","counter","clash","double","hold"]
+				"phase_change": return number(e.get("phase")) and e.phase>=1
+				"hold": return number(e.get("duration")) and e.duration>0
+				"double": return number(e.get("spacing",.5)) and e.get("spacing",.5)>0
+			return false
 		"arena":
 			if e.get("type")!="hazard" or not e.get("shape") is String or e.shape not in SHAPES:
 				return false
@@ -53,12 +51,12 @@ static func valid_event(e: Dictionary, mode: String) -> bool:
 	return false
 
 static func validate(data: Dictionary) -> String:
-	for k: String in ["sync_ms","radius","approach","shield","speed","cooldown","dash_beats"]:
+	for k: String in ["sync_ms","boss_hp","approach","shield","speed","cooldown","dash_beats"]:
 		if not number(data.get(k,1)) or data.get(k,1)<=0:
 			return "Bad "+k
-	if data.mode not in ["arena","flow","drums","vault"]:
+	if data.mode not in ["arena","brawl","drums","vault"]:
 		return "Unknown mode"
-	if data.mode in ["flow","vault"] and not data.has("approach"):
+	if data.mode in ["brawl","vault"] and not data.has("approach"):
 		return "Missing approach"
 	if data.mode=="vault":
 		var threshold: Variant = data.get("fever_combo",12)
@@ -73,6 +71,9 @@ static func validate(data: Dictionary) -> String:
 			if not number(kick) or kick<0 or kick<=last_kick:
 				return "Invalid kick"
 			last_kick = kick
+	if data.mode=="brawl":
+		if not data.has("boss_hp") or not data.has("shield") or not number(data.get("finisher_bonus",0)) or data.get("finisher_bonus",0)<0:
+			return "Missing fighter health"
 	if data.mode=="arena":
 		for key: String in ["shield","speed","cooldown","dash_beats"]:
 			if not data.has(key):
@@ -92,6 +93,7 @@ static func validate(data: Dictionary) -> String:
 			if not number(value) or value<=boundary:
 				return "Invalid phase boundary"
 			boundary = value
+	var finisher: bool = false
 	var last: float = -1
 	var busy: float = -1
 	var playable: int = 0
@@ -99,27 +101,21 @@ static func validate(data: Dictionary) -> String:
 		if not e is Dictionary or not valid_event(e,data.mode) or e.beat<last:
 			return "Invalid or unsorted "+str(data.mode)+" event"
 		last = e.beat
-		if e.type not in ["call","count"]:
+		if e.type not in ["call","count","telegraph","phase_change","feint"]:
+			if finisher:
+				return "Notes after finisher"
+			if e.get("finisher",false):
+				if e.type!="clash":
+					return "Only a clash can finish a duel"
+				finisher = true
 			if data.mode!="arena" and last<=busy:
 				return "Overlapping input"
 			busy = last
-			if e.type in ["slider","hold"]:
+			if e.type in ["hold"]:
 				busy += e.duration
 			elif e.type=="double":
 				busy += e.get("spacing",.5)
 			playable += 1
+	if data.mode=="brawl" and not finisher:
+		return "Duel needs a final clash"
 	return "" if playable else "No playable events"
-
-static func point(e: Dictionary,second: bool=false) -> Vector2:
-	if e.type=="slider":
-		return curve(e,0)
-	return FIELD.position+FIELD.size*(Vector2(e.x2,e.y2) if second else Vector2(e.x,e.y))
-
-static func curve(e: Dictionary,u: float) -> Vector2:
-	var points: PackedVector2Array = []
-	for p: Array in e.path:
-		points.append(FIELD.position+FIELD.size*Vector2(p[0],p[1]))
-	for depth: int in range(points.size()-1,0,-1):
-		for i: int in depth:
-			points[i] = points[i].lerp(points[i+1],clampf(u,0,1))
-	return points[0]

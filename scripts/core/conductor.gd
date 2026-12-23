@@ -14,6 +14,7 @@ var current_bar: int = 0
 var is_playing: bool = false
 var global_offset_sec: float = 0.0
 var stage_offset_sec: float = 0.0
+var rate: float = 1.0
 var bpm: float = 120.0
 var meter: int = 4
 var lookahead_sec: float = 0.085
@@ -57,15 +58,17 @@ func beats_to_seconds(beats: float) -> float:
 	return beats * 60.0 / bpm
 
 func start(stream: AudioStream, tempo: float, beats_per_bar: int, loop: bool,
-		events: Array[Dictionary] = [], offset: float = 0.0) -> void:
+		events: Array[Dictionary] = [], offset: float = 0.0, speed: float = 1.0) -> void:
 	stop()
+	rate = speed
+	player.pitch_scale = rate
 	bpm = tempo
 	meter = beats_per_bar
 	stage_offset_sec = offset
 	_events = events
 	_repeat = loop
 	_length = stream.get_length()
-	var source: AudioStream = stream.duplicate() as AudioStream
+	var source: AudioStream = stream.duplicate() as AudioStream if loop else stream
 	if source is AudioStreamWAV:
 		source.loop_mode = AudioStreamWAV.LOOP_FORWARD if loop else AudioStreamWAV.LOOP_DISABLED
 		source.loop_begin = 0
@@ -91,13 +94,27 @@ func start(stream: AudioStream, tempo: float, beats_per_bar: int, loop: bool,
 		if not web_audio.has(key):
 			encoded = Marshalls.raw_to_base64(stream.data)
 		web_audio.play(key,encoded,stream.mix_rate if stream is AudioStreamWAV else 0,
-				2 if stream is AudioStreamWAV and stream.stereo else 1,loop,db_to_linear(player.volume_db))
+				2 if stream is AudioStreamWAV and stream.stereo else 1,loop,db_to_linear(player.volume_db),rate)
 		web_track = true
 		_latency = web_audio.latency()
-	_set_time(-_latency + global_offset_sec + stage_offset_sec)
+	_set_time(-_latency*rate + global_offset_sec + stage_offset_sec)
 	is_playing = true
 	if not web_track:
 		player.play()
+
+func tune(offset: float,speed: float) -> void:
+	# Called with the music paused. Keep the playback cursor and re-arm
+	# only cues that have not reached the listener yet.
+	var raw: float = song_time_sec-stage_offset_sec+_latency*rate
+	stage_offset_sec = offset
+	rate = speed
+	player.pitch_scale = rate
+	if web_track:
+		web_audio.speed(rate)
+	_set_time(raw+offset-_latency*rate)
+	for voice: AudioStreamPlayer in _sounds:
+		voice.stop()
+	_scheduled = _due
 
 func refresh_volume() -> void:
 	if web_audio:
@@ -119,6 +136,8 @@ func pause(value: bool) -> void:
 		sample()
 	if web_track:
 		web_audio.pause(value)
+		if value:
+			_scheduled = _due
 	player.stream_paused = value
 	for voice: AudioStreamPlayer in _sounds:
 		voice.stream_paused = value
@@ -136,14 +155,14 @@ func sample() -> float:
 		return song_time_sec
 	if web_track:
 		# A single Web Audio time origin survives loops, frame stalls and pauses.
-		_set_time(maxf(song_time_sec,web_audio.position()-_latency+global_offset_sec+stage_offset_sec))
+		_set_time(maxf(song_time_sec,web_audio.position()-_latency*rate+global_offset_sec+stage_offset_sec))
 		return song_time_sec
 	var pos: float = player.get_playback_position()
 	if _repeat and pos < _last_position - _length * 0.5:
 		_loops += 1
 	_last_position = pos
 	var mix_age: float = 0.0 if web_audio else AudioServer.get_time_since_last_mix()
-	var audible: float = pos + mix_age - _latency
+	var audible: float = pos + (mix_age - _latency)*rate
 	_set_time(maxf(song_time_sec, audible + _loops * _length + global_offset_sec + stage_offset_sec))
 	return song_time_sec
 
@@ -169,7 +188,7 @@ func _process(_delta: float) -> void:
 			if index % meter == 0:
 				bar_hit.emit(floori(float(index) / meter))
 	var ahead: float = maxf(lookahead_sec, _latency + (.14 if web_track else .04))
-	_dispatch(seconds_to_beats(song_time_sec + ahead), song_beat)
+	_dispatch(seconds_to_beats(song_time_sec + ahead*rate), song_beat)
 
 func _dispatch(horizon: float, audible_beat: float) -> void:
 	# A lookahead may cross a loop boundary before the playhead does.
@@ -230,7 +249,7 @@ func sound(stream: AudioStream, pitch: float = 1.0, target_sec: float = -INF, tr
 	_slot = (_slot + 1) % _sounds.size()
 	# Audio starts at the next mix. Prefix PCM silence so the transient lands
 	# between rendered frames. Account for the whole stream being repitched.
-	var lead: float = target_sec - song_time_sec - _latency - AudioServer.get_time_to_next_mix()
+	var lead: float = (target_sec - song_time_sec)/rate - _latency - AudioServer.get_time_to_next_mix()
 	if lead > 0 and stream is AudioStreamWAV and stream.format == AudioStreamWAV.FORMAT_16_BITS:
 		var padded: AudioStreamWAV = AudioStreamWAV.new()
 		padded.format = stream.format

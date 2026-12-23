@@ -6,7 +6,7 @@ const ANGLE: float = -.133
 var kick: float
 var chapter: Dictionary
 var speed: float
-var flow_beat: float
+var art_beat: float
 var charge: float
 var flare: Color
 var slam: bool
@@ -27,14 +27,14 @@ func illustrate() -> void:
 	slam = last_event.get("type")=="chord" and result in ["good","perfect"]
 	flare = t.accent if judge.fever and slam else white
 	# Freeze the print on impact. The audio clock, runway and input stay live.
-	flow_beat = beat
+	art_beat = beat
 	if slam and age==0:
-		flow_beat = last_event.beat
+		art_beat = last_event.beat
 	kick = 0
 	for b: float in config.options.get("kick_beats",[]):
-		if b>flow_beat:
+		if b>art_beat:
 			break
-		kick = 1-smoothstep(0,.32,flow_beat-b)
+		kick = 1-smoothstep(0,.32,art_beat-b)
 	chapter = config.options.phases[0]
 	for section: Dictionary in config.options.phases:
 		if beat>=section.beat:
@@ -53,8 +53,8 @@ func illustrate() -> void:
 
 func _backdrop() -> void:
 	var force: float = (kick*(.46+chapter.energy*.54)+hit*.48)*t.beat_pulse
-	var dark: bool = judge.fever and fposmod(flow_beat+.5,2)<.65
-	paint_rect(Rect2(0,0,1280,720),ink)
+	var dark: bool = judge.fever and fposmod(art_beat+.5,2)<.65
+	paint_rect(Rect2(-156,-108,1592,936),ink)
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
@@ -68,16 +68,14 @@ func _backdrop() -> void:
 		Print.cut(self,[700,326,1280,39,1280,158],ink)
 		Print.cut(self,[1008,343,1280,201,1280,317],white)
 		move(-98,24,-.29)
-		for j: int in range(0,dots.size(),2 if canvas else 1):
-			paint_circle(dots[j],maxf(.6,5-(j%23)*.19),ink)
+		stamp("vault_left",Rect2(-9,-9,327,215),_dots.bind(false,ink))
 		back()
 		move(1091,178,-.29)
-		for j: int in range(0,dots.size(),2 if canvas else 1):
-			paint_circle(dots[j],1+(j%23)*.23,red if dark else ink)
+		stamp("vault_right"+str(dark),Rect2(-9,-9,327,215),_dots.bind(true,red if dark else ink))
 		back()
 		for i: int in (28 if judge.fever else 13):
 			var v: Vector2 = Vector2.from_angle(i*.38-.6)
-			var pos: Vector2 = Vector2(514,207)+v*(334+fposmod(i*85-flow_beat*105,507))
+			var pos: Vector2 = Vector2(514,207)+v*(334+fposmod(i*85-art_beat*105,507))
 			var w: float = (1+i%4)*(2 if judge.fever else 1)
 			poly([pos,pos+v*(127+rise+i%4*47),pos+v.orthogonal()*w],ink if i%3 else white)
 	if t.midground:
@@ -87,7 +85,7 @@ func _backdrop() -> void:
 	var jolt: float = (force*3+hit*(11 if slam else 3))*t.camera_shake
 	move(15-jolt,19+jolt*.5,-.036-.006*force,1.05,1.05)
 	if not override_actor(0,pose,Vector2(287,231),Vector2(607,490)):
-		RookPrint.thief(self,sway,hit+charge*.47,miss,fposmod(flow_beat,6)>.0 and fposmod(flow_beat,6)<.105)
+		RookPrint.thief(self,sway,hit+charge*.47,miss,fposmod(art_beat,6)>.0 and fposmod(art_beat,6)<.105)
 	back()
 	move(646+hit*38,235+sway*7-hit*28+charge*31,-.24+.044*sway+hit*.25-charge*.17)
 	if not override_actor(1,pose,Vector2(0,44),Vector2(195,356)):
@@ -95,10 +93,10 @@ func _backdrop() -> void:
 	back()
 	if judge.fever or beat>final_beat:
 		for i: int in 18:
-			var x: float = fposmod(188*i-flow_beat*117,1340)
-			var y: float = 22+fposmod(i*127+flow_beat*44,321)
+			var x: float = fposmod(188*i-art_beat*117,1340)
+			var y: float = 22+fposmod(i*127+art_beat*44,321)
 			if x<235 or (x>721 and x<884) or x>1165:
-				Print.spark(self,x,y,7+i%4*3+force*3,flow_beat*.21+i,white if i%4 else ink)
+				Print.spark(self,x,y,7+i%4*3+force*3,art_beat*.21+i,white if i%4 else ink)
 	if slam and age<.23:
 		var a: float = 1-age/.23
 		var y: float = 550-age*1550
@@ -107,7 +105,7 @@ func _backdrop() -> void:
 		Print.cut(self,[0,y+60,1051,y-229,328,y-17],white)
 
 func _safe(force: float) -> void:
-	move(627,200,flow_beat*.123+charge*1.2,1+force*.042,1+force*.042)
+	move(627,200,art_beat*.123+charge*1.2,1+force*.042,1+force*.042)
 	if prop("dial",0,0,503,503):
 		back()
 		return
@@ -120,7 +118,7 @@ func _safe(force: float) -> void:
 		paint_line(v*(164 if i%5==0 else 182),v*197,red if i%5 else white,5 if i%5 else 9,true)
 	paint_arc(Vector2.ZERO,155,0,TAU,112,red,8,true)
 	for i: int in 6:
-		move(0,0,TAU*i/6-flow_beat*.235)
+		move(0,0,TAU*i/6-art_beat*.235)
 		Print.cut(self,[0,-144,122,-69,52,-66,0,-42,-40,-51],red)
 		back()
 	if charge>0:
@@ -155,7 +153,8 @@ func _runway() -> void:
 	Print.cut(self,[-20,-101,26,-101,0,-77],white)
 	Print.cut(self,[-24,101,19,101,0,78],white)
 	back()
-	for note: Dictionary in judge.notes:
+	for index: int in range(maxi(judge.cursor-1,0),judge.notes.size()):
+		var note: Dictionary = judge.notes[index]
 		var e: Dictionary = note.event
 		var x: float = (e.beat-beat)*speed
 		if x>1190:
@@ -314,3 +313,7 @@ func _controls() -> void:
 			2: Print.chevrons(self,-61,0,.68,fg)
 		label(index.to_upper(),24,-3,37 if i!=2 else 32,fg)
 		back()
+
+func _dots(reverse: bool,c: Color) -> void:
+	for j: int in dots.size():
+		paint_circle(dots[j],1+(j%23)*.23 if reverse else maxf(.6,5-(j%23)*.19),c)

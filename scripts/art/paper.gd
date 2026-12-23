@@ -110,3 +110,37 @@ func pad_legend(parts: PackedStringArray, y: float, size: int = 21) -> void:
 		else:
 			label(parts[i],center-2,y-1,size,white)
 		x += widths[i]
+
+func cut(coords: PackedFloat32Array,c: Color,edge: float = 0) -> void:
+	poly(coords.to_byte_array().to_vector2_array(),c,edge)
+
+func ribbon(x: float,y: float,w: float,h: float,c: Color) -> void:
+	move(x,y)
+	var a: float = w*.5
+	var b: float = h*.5
+	poly([Vector2(-a+b*.44,-b),Vector2(a+b*.44,-b),Vector2(a-b*.44,b),Vector2(-a-b*.44,b)],c)
+	back()
+
+# Cache static vector art once at full resolution. Call only for label-free
+# geometry with balanced transforms. The final layer still follows the camera.
+static var prints: Dictionary[String,int] = {}
+
+func stamp(key: String,bounds: Rect2,render: Callable) -> void:
+	if not canvas:
+		render.call()
+		return
+	if not prints.has(key):
+		var stack: Array[Transform2D] = _stack
+		var restore: Transform2D = base
+		var start: int = commands.size()
+		_stack = [Transform2D.IDENTITY]
+		base = Transform2D(0,-bounds.position)
+		paint_transform(Transform2D.IDENTITY)
+		render.call()
+		var encoded: String = Marshalls.raw_to_base64(commands.slice(start).to_byte_array())
+		commands.resize(start)
+		base = restore
+		_stack = stack
+		prints[key] = prints.size()
+		canvas.bake(prints[key],bounds.size.x,bounds.size.y,encoded)
+	command(11,Color.WHITE,[prints[key],bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y])

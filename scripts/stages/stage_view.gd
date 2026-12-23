@@ -60,7 +60,7 @@ func animate(next_call: float, next_note: float, caller_time: float, hit_time: f
 	queue_redraw()
 
 func illustrate() -> void:
-	paint_rect(Rect2(-32,-32,1344,784),t.background)
+	paint_rect(Rect2(-122,-122,1524,964),t.background)
 	if t.background_texture:
 		image(t.background_texture,640,360,1304+pulse*7,744+pulse*4)
 	else:
@@ -121,13 +121,16 @@ func front() -> void:
 
 var judge: Judgment
 var arena: ArenaState
-var aim: Vector2 = Vector2(640,360)
 var last_event: Dictionary = {}
 
 func bind(run: Judgment) -> void:
 	judge = run
-	if config.mode=="vault":
+	if config.mode=="brawl":
+		judge.duel = DuelState.new()
+		judge.duel.setup(config)
+	if config.category==3 or config.mode=="brawl":
 		pads = HeistControls.new()
+	if config.mode=="vault":
 		judge.fever_threshold = int(config.options.get("fever_combo",12))
 	if config.mode=="arena":
 		arena = ArenaState.new()

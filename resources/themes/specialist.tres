@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/theme_config.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/Anton.ttf" id="2"]
+
+[resource]
+script = ExtResource("1")
+font = ExtResource("2")
+background = Color(1.0,0.831373,0.0,1)
+primary = Color(1.0,0.831373,0.0,1)
+secondary = Color(1.0,1.0,1.0,1)
+accent = Color(1.0,0.831373,0.0,1)
+ink = Color(0.101961,0.113725,0.180392,1)
+paper = Color(1.0,1.0,1.0,1)
+sky_detail = Color(0.905882,0.666667,0.0,1)
+leaf = Color(0.223529,0.215686,0.364706,1)
+hitstop_sec = 0.063

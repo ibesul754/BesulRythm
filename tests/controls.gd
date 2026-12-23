@@ -43,7 +43,7 @@ func run() -> void:
 	clock = root.get_node("Conductor")
 	click(Vector2(640,637))
 	expect(game.screen==game.Screen.SELECT,"mouse to collection")
-	click(Vector2(1099,254))
+	click(Vector2(876,271))
 	await create_timer(.75).timeout
 	expect(game.current==3 and game.screen==game.Screen.PLAY,"fourth poster")
 	clock.pause(true)

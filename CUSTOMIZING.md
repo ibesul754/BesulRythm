@@ -1,25 +1,51 @@
-# Beat Parade! customization guide
+# BEAT PARADE! · Update 4
 
-Open `project.godot` with Godot 4.4+ and press F5 after importing. Tested with standard Godot 4.7.2. All art, audio and chart changes below take effect after reimporting and restarting the game.
+Open `project.godot` in Godot 4.7.2 and let the assets import. F5 runs the arcade.
 
 ## Stage index
 
-The twelve paths in `project.godot` under `[parade]` set poster order. To change one slot, replace its path or edit that JSON. Except for the custom JSON filename below, every row uses `beatmaps/stage_NN.json` and `scenes/stages/stage_NN.tscn` with the same two-digit number. Themes live in `resources/themes/`, characters in `resources/characters/` and songs in `assets/audio/music/`.
+Poster order comes from `parade/stages` in `project.godot`. Slot NN uses `beatmaps/stage_NN.json` and `scenes/stages/stage_NN.tscn`. Keep the suffix in `beatmaps/stage_12_custom.json`. The paths below are relative to `assets/audio/music/`, `resources/themes/` and `resources/characters/` respectively.
 
-| NN | Title | BPM | Song | Theme | Character files in array order | SFX prefix or named effects |
-| --- | --- | ---: | --- | --- | --- | --- |
-| 01 | Mochi Mambo! | 120 | stage_01.wav | default_theme.tres | Kinako.tres, Momo.tres | none |
-| 02 | Tea Time Tide | 88 | stage_02_tea.wav | tea.tres | Miso.tres, Pip.tres | tea_ |
-| 03 | Disco Flip! | 112 | stage_03_disco.wav | disco.tres | Inky.tres, Sunny.tres | disco_ |
-| 04 | Robo-Sweep! | 128 | stage_04_robo.wav | robo.tres | Speck.tres, Zip.tres | robo_ |
-| 05 | Skyline Courier! | 142 | stage_05_skyline.wav | skyline.tres | Gus.tres, Dash.tres | skyline_ |
-| 06 | Encore Express! | 150 | stage_06_encore.wav | encore.tres | Cymbal.tres, Maestro.tres | encore_ |
-| 07 | Twin-Drum Citadel! | 156 | stage_07_citadel.wav | citadel.tres | Raika.tres, Den.tres | taiko_left, taiko_right, slam |
-| 08 | Prism Riot! | 138 | stage_08_prism.wav | prism.tres | Prism.tres, Delta.tres | laser_charge, laser_zap, dash, graze |
-| 09 | Monolith Zero! | 162 | stage_09_monolith.wav | monolith.tres | Monolith.tres, Delta.tres | laser_charge, laser_zap, dash, graze |
-| 10 | Brushstroke Waltz! | 118 | stage_10_waltz.wav | waltz.tres | Koi.tres, Reed.tres | ink_pop, slider_hum, graze |
-| 11 | Ink Circle Rush! | 152 | stage_11_inkrush.wav | inkrush.tres | Crane.tres, Reed.tres | ink_pop, slider_hum, graze |
-| 12 | HEIST GROOVE! | 92 | custom_track.mp3 | heist.tres | Rook.tres, Ace.tres | heist_tap, heist_hold_tick, heist_release, heist_double, heist_slam, heist_miss |
+### CALL & RESPONSE
+
+| Slot | Stage | BPM | Song | Theme | Characters |
+|---|---|---:|---|---|---|
+| 01 | Mochi Mambo! | 120 | `stage_01.wav` | default_theme.tres | Kinako.tres, Momo.tres |
+| 02 | Tea Time Tide | 88 | `stage_02_tea.wav` | tea.tres | Miso.tres, Pip.tres |
+| 03 | Disco Flip! | 112 | `stage_03_disco.wav` | disco.tres | Inky.tres, Sunny.tres |
+| 04 | Robo-Sweep! | 128 | `stage_04_robo.wav` | robo.tres | Speck.tres, Zip.tres |
+| 05 | Skyline Courier! | 142 | `stage_05_skyline.wav` | skyline.tres | Gus.tres, Dash.tres |
+| 06 | Encore Express! | 150 | `stage_06_encore.wav` | encore.tres | Cymbal.tres, Maestro.tres |
+| 07 | Twin-Drum Citadel! | 156 | `stage_07_citadel.wav` | citadel.tres | Raika.tres, Den.tres |
+| 13 | Sushi Shuffle! | 134 | `stage_13_sushi.wav` | sushi.tres | Nori.tres, Tako.tres |
+| 14 | Thunder Bell! | 154 | `stage_14_bell.wav` | bell.tres | Rin.tres, Ponta.tres |
+
+### DODGE & PULSE
+
+| Slot | Stage | BPM | Song | Theme | Characters |
+|---|---|---:|---|---|---|
+| 08 | Prism Riot! | 138 | `stage_08_prism.wav` | prism.tres | Prism.tres, Delta.tres |
+| 09 | Monolith Zero! | 162 | `stage_09_monolith.wav` | monolith.tres | Monolith.tres, Delta.tres |
+| 15 | Vector Surge! | 142 | `stage_15_vector.wav` | vector.tres | Vector.tres, Kite.tres |
+| 16 | Kinetic Lattice! | 156 | `stage_16_lattice.wav` | lattice.tres | Lattice.tres, Kite.tres |
+| 17 | Eclipse Core! | 168 | `stage_17_eclipse.wav` | eclipse.tres | Eclipse.tres, Kite.tres |
+
+### BEAT BRAWL!
+
+| Slot | Stage | BPM | Song | Theme | Characters |
+|---|---|---:|---|---|---|
+| 10 | Iron Tempo! | 140 | `stage_10_iron.wav` | iron.tres | Shutter.tres, Tanto.tres |
+| 11 | Brass Tyrant! | 158 | `stage_11_brass.wav` | brass.tres | Boiler.tres, Rivet.tres |
+
+### ICONIC SOUNDTRACKS
+
+| Slot | Stage | BPM | Song | Theme | Characters |
+|---|---|---:|---|---|---|
+| 12 | HEIST GROOVE! (Price) | 91.998496 | `custom_track.mp3` | heist.tres | Rook.tres, Ace.tres |
+| 18 | Specialist | 115 | `p4_specialist.mp3` | specialist.tres | Slide.tres, Disco.tres |
+| 19 | Chase | 112 | `jojo_chase.mp3` | chase.tres | Vandal.tres, Bolt.tres |
+| 20 | Memories of You | 112 | `p3_memories_of_you.mp3` | memory.tres | Skiff.tres, Moon.tres |
+| 21 | Super Mario Theme | 100.1647 | `super_mario_theme.mp3` | toy.tres | Pogo.tres, Bud.tres |
 
 Each chart supplies its own `title`, `mood`, `hint`, `scene_path`, `theme_path`, `characters`, `audio_path`, `sfx` and events. Keep each `id` unique. Change it when replacing a chart if you want a fresh record. The lobby uses `resources/themes/parade.tres` and the first chart's `menu_path` and `menu_bpm`. The supplied loop is `assets/audio/music/menu.wav`.
 
@@ -40,7 +66,7 @@ Stage 1 uses the Mortar and Mallet slots. In the other themes, add texture keys 
 
 1. Copy an Ogg Vorbis file into `assets/audio/music/`. Set `audio_path` to a path such as `res://assets/audio/music/chase.ogg`. Use a constant BPM, specify `beats_per_bar` and leave room for the final reaction before audio ends.
 2. Set `offset_ms` independently from user calibration. A positive value advances the chart. For beat zero 250 ms into the file use −250. The Conductor uses the playback position plus time since the last mix, minus output latency, plus both offsets. `lookahead_ms` schedules cues while `prompt_lead_beats` controls the visual handoff.
-3. Swap paths under `sfx`. For 07–12, named effects live under `assets/audio/sfx/` with a `.wav` extension. For 01–06, each prefix above combines with `cue.wav`, `perfect.wav`, `good.wav`, `early.wav`, `late.wav`, `miss.wav` and, for Stages 2–6, `charge.wav` and `release.wav`. For example, the robot windup is `assets/audio/sfx/robo_charge.wav`. All share `assets/audio/sfx/metronome.wav` and `assets/audio/sfx/cheer.wav` unless overridden. Use short PCM16 WAVs with no leading silence. Disable compression and looping in Import, then reimport for precise cue padding.
+3. Swap paths under `sfx`. For 07–21, named effects live under `assets/audio/sfx/` with a `.wav` extension. For 01–06, each themed prefix combines with `cue.wav`, `perfect.wav`, `good.wav`, `early.wav`, `late.wav`, `miss.wav` and, for Stages 2–6, `charge.wav` and `release.wav`. For example, the robot windup is `assets/audio/sfx/robo_charge.wav`. All share `assets/audio/sfx/metronome.wav` and `assets/audio/sfx/cheer.wav` unless overridden. Use short PCM16 WAVs with no leading silence. Disable compression and looping in Import, then reimport for precise cue padding.
 4. To regenerate **all bundled WAVs**, run `python3 tools/generate_placeholder_audio.py` from the root. This overwrites the bundled paths. Back up custom audio first. Python is unnecessary for playback.
 5. For exported builds include all resources and add `beatmaps/*.json` to Godot's non-resource export filter.
 
@@ -75,9 +101,9 @@ Time is measured in beats from zero. List events in beat order. Each plain call 
 
 ## Arcade charts
 
-The hub groups slots by the chart's `mode`. Slots 01–06 use `echo`, 07 uses `drums` and 12 uses `vault` on the first tab. The second tab uses `arena` and the third uses `flow`. Keep the supplied eight, two and two card layout when replacing stages. Duplicate a chart from the same mode, keep the corresponding scene, edit its fields, and put the new chart path in the intended slot. The Stage 12 chart is named `beatmaps/stage_12_custom.json`.
+Set `mode` to `echo` or `drums` for the first mode, `arena` for the second, `brawl` for duels, or `vault` for a soundtrack lane. Set `iconic` to true for a duel in the soundtrack category. The `style` selects artwork within a shared scene. Keep `difficulty` as NORMAL, HARD or BOSS. A Normal-Hard mood can match either difficulty filter.
 
-A chart's `characters` array determines which resources own its two actors or motifs. New assets in 07–12 use centered poses with **Sprite Scale**, **Anchor Offset** and **Tint**. Use the first slot's **Portrait** for new custom card art. The citadel uses the `drum` theme prop. In the arenas, the first character's idle texture replaces the rotating emblem and the second controls the diamond. In the ink stages the first character replaces the koi or cranes and the second's idle texture replaces the seal. Rook and Ace supply the thief and glove. The heist prop keys are `dial`, `tap`, `hold_start`, `hold_end`, `double` and `chord`. The three touch controls use the `tap`, `hold` and `double` button slots. Use transparent external art so the HUD stays visible. Turn off the appropriate procedural scenery by assigning **Background Texture**. You can also overlay **Midground** and **Foreground**. The default fonts are Lilita One for paper, Anton for geometry and heist lettering and Kaisei Tokumin for brush lettering.
+The first CharacterConfig supplies the lead motif. The second supplies the partner, adversary or controllable character. In the newer stages use centered PNGs. The `portrait` property independently replaces the sleeve illustration.
 
 ### Two hands
 
@@ -129,35 +155,46 @@ Duplicate 08 or 09. Keep `boss` boolean, `phases` an ascending list of beat numb
 
 `warn` is the number of beats before activation. `duration` is live time in beats. Walls enter from `left`, `right`, `top` or `bottom`. Simultaneous attacks are valid. A close pass within 17 pixels of danger earns one graze per attack. Rating is cleared attacks minus damage, with 0.12 per graze recovering at most half the damage, divided by total attacks. At zero shields, the run ends immediately. Sound keys include `cue`, `zap`, `graze`, `dash` and `miss`.
 
-### Tap & Flow
+A `diamond` uses normalized `x` and `y` plus the same warning, duration and width fields as a ring. The collision surface shrinks along the four diagonals. Set `dash_buffer_ms` to change the gamepad grace period at the end of cooldown.
 
-Duplicate 10 or 11. Use `landscape` of `river` or `coast`, an `approach` time in beats, a `radius` in pixels and `sync_ms` for pairs. Coordinates are normalized from 0 to 1 inside the drawing area, from (84, 134) to (1196, 645) at design resolution. Two path points make a line, three a quadratic Bézier and four a cubic. The moving seal and judgment share the same curve.
+### Beat Brawl!
+
+Start from `beatmaps/stage_10.json`. Set `shield`, `boss_hp`, `finisher_bonus`, `approach` and `sync_ms`. Keep attacks sorted and leave enough space between playable endpoints. Telegraph each attack one beat in advance. A feint is a visual and sound decoy. Ignore it. A phase change changes the round without consuming a button.
 
 ```json
 [
-  {"type":"circle","beat":4,"x":0.2,"y":0.35},
-  {"type":"slider","beat":6,"duration":2.5,"path":[[0.18,0.5],[0.36,0],[0.64,1],[0.82,0.45]]},
-  {"type":"twin","beat":10,"x":0.3,"y":0.45,"x2":0.7,"y2":0.45}
+  {"beat":0,"type":"phase_change","phase":1},
+  {"beat":1,"type":"telegraph","action":"parry"},
+  {"beat":2,"type":"parry"},
+  {"beat":3,"type":"feint"},
+  {"beat":4,"type":"telegraph","action":"counter"},
+  {"beat":5,"type":"counter"},
+  {"beat":7,"type":"telegraph","action":"clash"},
+  {"beat":8,"type":"clash","big":true,"finisher":true}
 ]
 ```
 
-Keep each slider free of overlapping targets. The initial aim must be inside the seal. Follow within 1.35 radii while holding. Tracking tolerates a brief 85 ms interruption and allows releasing in the final 75 ms near the moving seal. A linked pair accepts two opposite keys or mouse buttons over either seal. Two distinct fingers must cover opposite seals. Use `perfect`, `chord` and `hum` to replace the brush, pair strike and slider sounds.
+A parry deals 1 damage, a counter 3 and a clash 9. An incomplete chord or miss loses a shield. Early and late hits deal reduced damage. Only the final clash can finish the fight, adding the configured bonus. A successful strike needs to reduce HP to zero. Use small health values for short test charts. Chase also uses `double` for two counters and `hold` with a duration in beats. Use `parry`, `counter`, `clash`, `cue`, `feint` and `miss` in `sfx` to replace the sound design.
+
+### Soundtrack files and timing
+
+The five exact MP3 names appear in the table above. Memories of You is the supplied instrumental AAC converted to stereo 192 kbps MP3. When replacing it, measure the new gapless decode. The toy stage uses `call` events on the first four beats of each eight-beat phrase. For a two-note answer, include both call attacks. The other lane maps use `tap`, `double`, `hold` and `chord` as in Stage 12. Set `sfx_db` to a nonpositive trim. The custom foley banks live under `assets/audio/sfx/` with prefixes `heist_`, `snap_`, `rim_`, `petal_` and `block_`.
+
+See [the section and level audit](docs/SOUNDTRACKS.md) and [Price timing notes](docs/TRACK.md). Run `python3 tools/audit_soundtracks.py` with FFmpeg, NumPy and SciPy to repeat the measurements. The reported first attack and the beat-zero alignment may differ when a song opens with a pickup. Use negative `offset_ms` for a downbeat after the start of the file. Keep Xbox music as MP3 or PCM16 WAV with import compression disabled so the Web Audio clock handles it.
 
 ## Progress and verification
 
-All twelve posters are unlocked. Best accuracy, grade and a normalized score out of 100,000 (the take for Stage 12) are stored by stage ID in `user://settings.cfg` alongside volume, calibration and Cue Assist. A lower score leaves the record intact. SUPERB! starts at 90% and OK at 70%. Rebranding changes Godot's default user-data directory from Mochi Mambo! to BEAT PARADE! so existing players should calibrate once in the new app.
+Pause for the per-stage timing trim (−150 to +150 ms), volume, mute, hit timing readout or speed. The slower rates also lower pitch. Changing to 0.75× or 0.85× makes the whole run unranked, even after switching back. Restart at 1× for a ranked attempt. Settings includes an input prompt lock. AUTO ignores small stick motion and debounces device changes for 1.15 seconds. In the hub use X or F to cycle filters and Y or R for a surprise within your filtered category.
 
-Run these commands in the project root. The last loop uses a POSIX shell. Each real-time run takes roughly a minute (two for the custom track) and uses a temporary settings file.
+`user://settings.cfg` keeps shared sound options, stage trims, input preferences, filter and best results by chart ID. Slots 10 and 11 have new IDs. Old results from those slots are removed on migration. Other records are retained.
 
 ```sh
 godot --headless --import
 godot --headless --quit
-godot --headless --script tests/run.gd
-godot --headless --script tests/anthology.gd
-godot --headless --script tests/controls.gd
-godot --headless --script tests/arcade.gd
-godot --headless --script tests/heist.gd
-for stage in 1 2 3 4 5 6 7 8 9 10 11 12; do
-  godot --headless --script tests/playthrough.gd -- "$stage" || exit 1
+for test in run controls anthology arcade heist xbox update4; do
+  godot --headless --script tests/$test.gd || exit 1
 done
+godot --headless --max-fps 100 --script tests/playthrough.gd -- 10
 ```
+
+The last test plays the selected chart in real time. Change 10 to a slot from 1 through 21.

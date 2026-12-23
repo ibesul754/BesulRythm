@@ -17,7 +17,7 @@ func illustrate() -> void:
 	beat = Conductor.song_beat
 	pulse = pow(1-Conductor.beat_phase,3)*t.beat_pulse
 	sway = sin(beat*PI)*t.beat_pulse
-	paint_rect(Rect2(0,0,1280,720),t.background)
+	paint_rect(Rect2(-500,-350,2280,1420),t.background)
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
@@ -70,9 +70,9 @@ func _parade() -> void:
 			label(word,0,-7,fs,t.primary if i==0 else t.accent,10)
 			back()
 	back()
-	paint_rect(Rect2(0,495,1280,233),t.secondary)
-	paint_rect(Rect2(0,495,1280,7),ink)
-	for i: int in 26:
+	paint_rect(Rect2(-330,495,1940,440),t.secondary)
+	paint_rect(Rect2(-330,495,1940,7),ink)
+	for i: int in range(-6,34):
 		paint_rect(Rect2(i*50,554,50,23),t.leaf if i%2 else white)
 	for i: int in 6:
 		var step: float = sin(beat*PI+i*PI)
@@ -90,35 +90,51 @@ func _parade() -> void:
 		back()
 
 func _hub() -> void:
+	var original: ThemeConfig = t
 	var base: ThemeConfig = t
-	if tab!=0 and not ids.is_empty():
-		palette(roster[ids[0]].theme)
-		paint_rect(Rect2(0,0,1280,720),t.background)
+	for item: StageConfig in roster:
+		if item.category==tab:
+			base = item.theme
+			break
+	if tab>0:
+		palette(base)
+		var bg: Color = ink if tab!=2 else t.leaf
+		paint_rect(Rect2(-210,-136,1700,1000),bg)
 		if tab==1:
-			for i: int in 29:
-				paint_line(Vector2(i*46,0),Vector2(i*46,720),t.leaf,1)
-				paint_line(Vector2(0,i*46),Vector2(1280,i*46),t.leaf,1)
-			poly([Vector2(0,431),Vector2(0,619),Vector2(1280,274),Vector2(1280,86)],t.primary)
-		else:
-			for i: int in 110:
-				var p: Vector2 = Vector2.from_angle(i*.93+beat*.022)
-				paint_line(Vector2(640,370)+p*320,Vector2(640,370)+p*945,Color(ink,.11),1+i%3,true)
-	for j: int in 3:
-		var button: PaperMenu.Choice = choices[ids.size()+j]
-		var active: bool = j==tab
-		var bg: Color = t.primary if active else (t.leaf if tab==1 else white)
-		var fg: Color = white if active or tab==1 else ink
-		move(button.center.x,button.center.y-3*pulse*int(active),0,button.zoom,button.zoom)
-		if tab==1:
-			poly([Vector2(-146,-30),Vector2(159,-30),Vector2(146,30),Vector2(-159,30)],bg)
+			for j: int in 38:
+				paint_line(Vector2(j*41-90,-70),Vector2(j*41-90,820),t.leaf,2)
+				paint_line(Vector2(-90,j*41),Vector2(1400,j*41),t.leaf,2)
+			cut([-105,445,1400,122,1400,317,-105,653],t.primary)
 		elif tab==2:
-			for k: int in 9:
-				stroke(Vector2(-138+sin(k*39)*10,k*6-24),Vector2(135+sin(k*91)*14,k*6-23),9,bg)
+			for j: int in 24:
+				var x: float = j*111-790+fposmod(beat*34,111)
+				cut([x,800,x+572,-90,x+619,-90,x+11,800],t.sky_detail)
 		else:
-			box(0,5,308,62,32,ink)
-			box(0,0,308,62,32,bg,5)
-		label(["CALL & RESPONSE","DODGE & PULSE","TAP & FLOW"][j],0,-2,[27,28,23][tab],fg)
+			for j: int in 2:
+				var center: Vector2 = Vector2(j*1280,398)
+				for n: int in 14:
+					arc(center.x,center.y,87+39*n,0,TAU,Color(white,.12),2)
+				oval(center.x,center.y,114+pulse*8,114+pulse*8,t.primary)
+			paint_rect(Rect2(-90,153,1480,6),white)
+	for j: int in 4:
+		var btn: PaperMenu.Choice = choices[ids.size()+j]
+		var active: bool = j==tab
+		var fill: Color = t.primary if active else white
+		var fg: Color = white if active else ink
+		move(btn.center.x,btn.center.y-2*pulse*int(active),0,btn.zoom,btn.zoom)
+		if tab==0:
+			box(0,5,256,56,26,ink)
+			box(0,0,256,56,26,fill,5)
+		else:
+			ribbon(0,0,247,55,fill)
+			if active:
+				ribbon(0,34,210,5,t.accent)
+		label(["CALL & RESPONSE","DODGE & PULSE","BEAT BRAWL!","ICONIC SOUNDTRACKS"][j],0,-2,20 if tab==0 else 23,fg)
 		back()
+	if ids.is_empty():
+		box(640,388,694,169,21,white,7)
+		label("No matches in this mode",640,357,40,ink)
+		label("Choose ALL to see every stage",640,418,28,ink)
 	for i: int in ids.size():
 		var choice: PaperMenu.Choice = choices[i]
 		var item: StageConfig = roster[ids[i]]
@@ -130,101 +146,133 @@ func _hub() -> void:
 		else:
 			_poster(i,item)
 		back()
+	if focus>=0 and focus<ids.size():
+		var entry: StageConfig = roster[ids[focus]]
+		var rec: Dictionary = prefs.records.get(entry.id,{})
+		if rec.has("combo"):
+			label("BEST CHAIN   %d      /      %s"%[rec.combo,"CLEARED" if rec.get("clear",false) else "IN PROGRESS"],640,643,21,white,5)
 	if gamepad:
-		pad_legend(["LB / RB","Modes","A","Play","B","Title"],694)
+		pad_legend(["LB / RB","Modes","X","Filter","Y","Surprise","A","Play","B","Title"],685)
 	else:
-		label("1    2    3     /     Switch modes with Q or E",640,690,20,white if tab==1 else ink)
-	palette(base)
+		label("Q / E   MODES      •      F   FILTER      •      R   SURPRISE",640,685,20,ink if tab==0 else white)
+	palette(original)
 
 func _record(item: StageConfig) -> String:
 	var best: Dictionary = prefs.records.get(item.id,{})
-	return "%s    %.1f%%"%[best.grade,best.accuracy] if not best.is_empty() else "NEW"
+	return "%s   %.1f%%"%[best.grade,best.accuracy] if not best.is_empty() else "NEW"
 
 func _sleeve(i: int,item: StageConfig) -> void:
 	var theme: ThemeConfig = item.theme
-	if item.mode=="vault":
-		HeistPrint.sleeve(self,item,focus==i,sway,pulse,_record(item))
-		return
 	if focus==i:
-		box(0,4,295,261,33,t.primary)
-	box(0,7,280,244,30,ink)
-	box(0,0,280,244,30,theme.background,5)
-	oval(0,-41,68,68,ink)
-	for r: int in [45,52,59]:
-		arc(0,-41,r,0,TAU,Color(white,.29),2)
+		box(0,4,233,222,29,t.primary)
+	box(0,7,218,208,23,ink)
+	box(0,0,218,208,23,theme.background,5)
+	oval(0,-35,57,57,ink)
+	for r: int in [39,44,49]:
+		arc(0,-35,r,0,TAU,Color(white,.29),2)
 	if item.characters[0].portrait:
-		image(item.characters[0].portrait,0,-41,121,121)
-	elif item.mode=="drums":
-		oval(0,-40,51,56,t.primary,5)
-		oval(0,-40,39,44,white,5)
+		image(item.characters[0].portrait,0,-35,106,106)
+	elif item.id=="stage_07":
+		oval(0,-34,44,48,t.primary,5)
+		oval(0,-34,34,38,white,5)
 		for d: int in [-1,1]:
-			line_art(Vector2(44*d,-91),Vector2(-29*d,-3),11,t.wood)
+			line_art(Vector2(38*d,-78),Vector2(-26*d,3),9,t.wood)
 	else:
-		portrait(item,0,-33,.54+.02*pulse,.08*sway)
-	box(-96,-87,58,39,19,white,4)
-	label("%02d"%(ids[i]+1),-96,-89,24,ink)
-	label(item.title,0,43,28,ink,9,white)
-	box(0,88,251,41,19,white,4)
-	label(item.mood,-64,86,17,ink)
-	label(_record(item),64,86,15,t.leaf)
-	label("BPM",99,-66,14,white,4)
-	label(str(int(item.bpm)),99,-89,22,white,6)
+		portrait(item,0,-26,(.387 if item.options.get("style")=="sushi" else .445)+.016*pulse,.08*sway)
+	box(-78,-74,44,34,14,white,4)
+	label("%02d"%(ids[i]+1),-78,-76,20,ink)
+	var size: int = 23 if item.title.length()<=16 else 20
+	label(item.title,0,36,size,ink,7,white)
+	box(0,76,200,37,16,white,3)
+	label(_record(item),0,74,18,t.leaf)
+	label("BPM",79,-55,13,white,4)
+	label(str(int(item.bpm)),79,-76,18,white,5)
 
 func _poster(i: int,item: StageConfig) -> void:
-	var c: Color = t.accent if i==0 else t.primary
+	var original: ThemeConfig = t
+	palette(item.theme)
+	var id: int = ids[i]+1
+	var w: float = 442 if tab==2 else 212
+	var focus_color: Color = t.accent if focus==i else white
+	paint_rect(Rect2(-w*.5+7,-188,w,394),ink)
+	paint_rect(Rect2(-w*.5-4,-201,w+8,398),focus_color)
+	paint_rect(Rect2(-w*.5+3,-194,w-6,384),t.background)
+	paint_rect(Rect2(-w*.5+3,50,w-6,140),ink)
+	if focus==i:
+		cut([-23,-219,23,-219,0,-190],t.accent,4)
 	var cover: Texture2D = item.characters[0].portrait
-	if tab==1:
-		paint_rect(Rect2(-268,-234,536,468),c if focus==i else white)
-		paint_rect(Rect2(-260,-226,520,452),ink)
-		move(0,-47,beat*.057*(-1 if i else 1))
-		if cover:
-			image(cover,0,0,288,288)
-		elif i==0:
-			for j: int in 8:
-				move(0,0,j*.077)
-				var r: float = 145-j*13+pulse*5
-				paint_polyline([Vector2(0,-r),Vector2(.96*r,.74*r),Vector2(-.96*r,.74*r),Vector2(0,-r)],c,9,true)
-				back()
-		else:
-			for j: int in 8:
-				move(0,0,-.39)
-				paint_rect(Rect2(-134+j*19,-130,10,250),t.sky_detail)
-				back()
-			paint_rect(Rect2(-67,-132,134,264),c)
-			poly([Vector2(-67,-132),Vector2(67,132),Vector2(-67,132)],t.wood_shadow)
-			poly([Vector2(-87,0),Vector2(0,-73),Vector2(87,0),Vector2(0,73)],ink)
-			oval(0,0,27,27,t.accent)
+	move(0,-57+3*sway)
+	if cover:
+		image(cover,0,0,181,184)
+	elif tab==1:
+		_geometry(id)
+	elif tab==2:
+		for j: int in 10:
+			paint_line(Vector2(-216,103),Vector2(-204+44*j,-132),t.sky_detail,9)
+		move(0,9,.05*sway,.94,.94)
+		helmet(item.options.style,pulse)
 		back()
-		label("0%d"%(ids[i]+1),-196,-164,74,white)
-		label(item.title.to_upper(),0,108,55,c)
-		paint_rect(Rect2(-236,155,472,52),c)
-		label("%d BPM    /    %s    /    %s"%[item.bpm,item.mood.to_upper(),_record(item)],0,180,22,ink)
+	elif id==12:
+		HeistPrint.spark(self,0,0,93,-.25,white)
+		HeistPrint.mask(self,0,0,.87+.03*pulse,ink,white)
+	elif id==18:
+		oval(0,0,94,94,white)
+		dancer(sway,.62)
+	elif id==19:
+		move(0,23,-.07,.69,.69)
+		helmet("chase",pulse)
+		back()
+	elif id==20:
+		oval(0,-18,71,71,white)
+		cut([-86,57,84,57,49,82,-56,82],t.primary)
+		cut([-74,50,14,-77,14,50],t.leaf)
+		for j: int in 9:
+			oval(-76+18*j,-67+49*sin(j+beat),4,8,t.primary)
 	else:
-		move(0,0,(-.017 if i==0 else .019)+.007*sway)
-		paint_rect(Rect2(-251,-222,520,467),Color(ink,.3))
-		paint_rect(Rect2(-262,-233,520,465),white)
-		paint_rect(Rect2(-250,-221,496,441),t.primary if focus==i else ink,false,4)
-		oval(44,-88,87,87,t.primary)
-		for j: int in 76:
-			var d: Vector2 = Vector2.from_angle(j*.082+beat*.18)
-			var p: Vector2 = Vector2(-13,-59)+d*(116+sin(j*49)*4)
-			paint_line(p,p+d.orthogonal()*14,ink,5+17*absf(sin(j*.044)),true)
-			if j%5==0:
-				oval(p.x+18,p.y+15,4,5,ink)
-		if cover:
-			image(cover,-13,-59,208,208)
-		for j: int in (0 if cover else 3):
-			move(-49+j*61,-66+39*sin(j*4)+7*sway,-.52)
-			if i==0:
-				oval(0,0,16,35,t.secondary)
-				poly([Vector2(0,22),Vector2(-23,59),Vector2(20,49)],t.secondary)
-				oval(4,-17,4,4,white)
-			else:
-				poly([Vector2(-61,-20),Vector2(0,6),Vector2(51,-37),Vector2(10,31)],ink)
-				poly([Vector2(-11,7),Vector2(0,6),Vector2(51,-37)],white)
-			back()
-		paint_rect(Rect2(-225,-198,67,64),t.primary)
-		label(str(ids[i]+1),-193,-173,34,white)
-		label(item.title,0,98,38,ink)
-		label("%d BPM    ·    %s    ·    %s"%[item.bpm,item.mood,_record(item)],0,175,21,t.primary)
-		back()
+		box(0,59,196,68,32,t.secondary,5)
+		box(0,-17,120,95,21,t.accent,8)
+		box(0,-19,96,53,14,white,6)
+		for side: int in [-1,1]:
+			box(side*23,-19,13,29,7,ink)
+	back()
+	label("%02d"%id,-w*.5+35,-163,31,white,7)
+	label(str(roundi(item.bpm))+" BPM",w*.5-53,-161,19,white,6)
+	var name_text: String = "PRICE" if id==12 else item.title.to_upper()
+	label(name_text,0,81,43 if tab==2 else (22 if name_text.length()>13 else 27),white)
+	label(item.difficulty(),0,119,20,t.accent)
+	ribbon(0,156,w-40,35,focus_color)
+	label(_record(item).to_upper(),0,154,19,ink)
+	palette(original)
+
+func _geometry(id: int) -> void:
+	move(0,0,beat*.11)
+	var c: Color = t.primary
+	match id:
+		8:
+			for j: int in 7:
+				move(0,0,j*.077)
+				var r: float = 88-j*10+pulse*4
+				paint_polyline([Vector2(0,-r),Vector2(.93*r,.72*r),Vector2(-.93*r,.72*r),Vector2(0,-r)],c,5,true)
+				back()
+		9:
+			paint_rect(Rect2(-53,-77,106,154),c)
+			cut([-53,-77,53,77,-53,77],t.accent)
+			cut([0,-43,41,0,0,43,-41,0],ink)
+		15:
+			for j: int in 3:
+				move(j*38-44,0)
+				cut([-40,-58,-8,-58,36,0,-8,58,-40,58,5,0],c if j!=1 else t.accent)
+				back()
+		16:
+			for j: int in 6:
+				move(0,0,j*.23)
+				paint_rect(Rect2(-62,-62,124,124),c if j%2 else white,false,4)
+				back()
+		17:
+			for i: int in 16:
+				move(0,0,i*TAU/16)
+				cut([-11,61,10,62,0,96],c)
+				back()
+			oval(0,0,62,62,t.accent)
+			oval(-9,0,54,54,ink)
+	back()

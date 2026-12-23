@@ -2,8 +2,16 @@ extends StageView
 
 const FIELD: Rect2 = ArenaState.FIELD
 
-# Cache only the static display list. The camera still transforms it every frame.
-var grid_commands: PackedFloat32Array = []
+var rays: PackedVector2Array = []
+
+func _grid() -> void:
+	for x: int in range(0,1280,39):
+		paint_line(Vector2(x,109),Vector2(x,644),Color(white,.086),1)
+	for y: int in range(109,650,39):
+		paint_line(Vector2(0,y),Vector2(1280,y),Color(white,.086),1)
+	for i: int in 430:
+		var p: Vector2 = Vector2(947+i%30*12,121+floorf(i/30.)*12)
+		paint_circle(p,1+i%30*.067,Color(white,.17))
 
 func illustrate() -> void:
 	if not arena:
@@ -18,20 +26,10 @@ func illustrate() -> void:
 	if t.background_texture:
 		image(t.background_texture,640,360,1280,720)
 	else:
-		if canvas and not grid_commands.is_empty():
-			commands.append_array(grid_commands)
-		else:
-			var start: int = commands.size()
-			for x: int in range(0,1280,39):
-				paint_line(Vector2(x,109),Vector2(x,644),Color(white,.086),1)
-			for y: int in range(109,650,39):
-				paint_line(Vector2(0,y),Vector2(1280,y),Color(white,.086),1)
-			for i: int in range(0,430,3 if canvas else 1):
-				var p: Vector2 = Vector2(947+i%30*12,121+floorf(i/30.)*12)
-				paint_circle(p,1+i%30*.067,Color(white,.17))
-			if canvas:
-				grid_commands = commands.slice(start)
-		if boss:
+		stamp("grid"+white.to_html(),Rect2(0,108,1280,540),_grid)
+		if config.options.has("style"):
+			_emblem(config.options.style,drop)
+		elif boss:
 			_monolith(phase,drop)
 		elif not override_actor(0,"idle",Vector2(640,373),Vector2(437,437)):
 			move(640,373,-beat*.065,1+drop*.15,1+drop*.15)
@@ -47,14 +45,17 @@ func illustrate() -> void:
 		if e.type=="hazard" and beat>=e.beat-e.warn and beat<=e.beat+e.duration:
 			_hazard(e)
 	if drop>.08 or beat-arena.hurt_at<1:
+		if rays.is_empty():
+			for i: int in 32:
+				rays.append(Vector2.from_angle(i*2.4))
 		for i: int in 32:
-			var v: Vector2 = Vector2.from_angle(i*2.4)
+			var v: Vector2 = rays[i]
 			var p: Vector2 = (arena.hero if beat-arena.hurt_at<1 else Vector2(640,374))+v*(i*13+53)*(1.4-drop)
 			poly([p,p+v*18,p+v.orthogonal()*5],t.primary if i%3 else t.accent)
-	paint_rect(Rect2(0,0,1280,109),ink)
-	paint_rect(Rect2(0,643,1280,90),ink)
-	paint_rect(Rect2(0,109,55,534),ink)
-	paint_rect(Rect2(1225,109,55,534),ink)
+	paint_rect(Rect2(-165,-110,1610,219),ink)
+	paint_rect(Rect2(-165,643,1610,183),ink)
+	paint_rect(Rect2(-165,109,220,534),ink)
+	paint_rect(Rect2(1225,109,220,534),ink)
 	paint_rect(FIELD,white,false,3)
 	for i: int in arena.trail.size():
 		_diamond(arena.trail[i],13-i*.61,Color(t.accent,.58-i*.03))
@@ -130,6 +131,13 @@ func _hazard(e: Dictionary) -> void:
 		return
 	var p: Vector2 = ArenaState.origin(e)
 	match e.shape:
+		"diamond":
+			var r: float = (1-u)*850
+			if warning:
+				r = 551+41*(1-charge)
+			var verts: PackedVector2Array = [p+Vector2(r,0),p+Vector2(0,r),p-Vector2(r,0),p-Vector2(0,r),p+Vector2(r,0)]
+			paint_polyline(verts,c,w,true)
+			paint_polyline(verts,white,2,true)
 		"laser","saw":
 			var d: Vector2 = Vector2.from_angle(ArenaState.angle(e,u))
 			var length: float = 1370 if e.shape=="laser" else 435
@@ -154,3 +162,30 @@ func _hazard(e: Dictionary) -> void:
 					var bullet: Vector2 = p+d*u*1300
 					_diamond(bullet,w*.65,c)
 					_diamond(bullet,w*.26,white)
+
+func _emblem(style: String,drop: float) -> void:
+	if override_actor(0,"idle",Vector2(640,374),Vector2(435,435)):
+		return
+	move(640,374,0,1+.13*drop,1+.13*drop)
+	match style:
+		"vector":
+			for j: int in 9:
+				var x: float = fposmod(beat*59+j*166,1494)-747
+				move(x,0)
+				cut([-235,-327,-181,-327,46,0,-181,327,-235,327,-9,0],Color(t.primary,.19))
+				back()
+		"lattice":
+			for i: int in 9:
+				move(0,0,PI*.25+i*.12+beat*.046)
+				var r: float = 60+22*i
+				paint_rect(Rect2(-r,-r,2*r,2*r),Color(t.secondary if i%2 else t.primary,.15),false,7)
+				back()
+		"eclipse":
+			for j: int in 27:
+				move(0,0,TAU*j/27+beat*.08)
+				cut([-13,129,44,140,0,227+35*sin(j+beat)],Color(t.primary,.45))
+				back()
+			oval(0,0,153,153,t.accent)
+			oval(16*sin(beat*.31),-13,145,145,ink)
+			arc(0,0,173,beat*.14,beat*.14+3.9,t.primary,8)
+	back()

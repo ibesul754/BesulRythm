@@ -144,7 +144,7 @@ static func open(path: String) -> StageConfig:
 	stage.id = data.id
 	stage.options = data
 	stage.mode = data.get("mode","echo")
-	stage.category = 1 if stage.mode=="arena" else (2 if stage.mode=="flow" else 0)
+	stage.category = 3 if stage.mode=="vault" or data.get("iconic",false) else (1 if stage.mode=="arena" else (2 if stage.mode=="brawl" else 0))
 	stage.title = data.title
 	stage.mood = str(data.get("mood","Festive"))
 	stage.hint = str(data.get("hint","Repeat the rhythm"))
@@ -199,7 +199,7 @@ static func open(path: String) -> StageConfig:
 	for key: String in data.sfx:
 		if not stage.sounds.has(key):
 			stage.sounds[key] = asset(data.sfx[key]) as AudioStream
-	for key: String in ["left","right","chord","hum","zap","dash","graze","tap","double","hold_tick"]:
+	for key: String in ["left","right","chord","parry","counter","clash","feint","zap","dash","graze","tap","double","hold_tick"]:
 		if not stage.sounds.get(key):
 			stage.sounds[key] = stage.sounds.perfect
 	stage.menu = asset(data.get("menu_path","res://assets/audio/music/menu.wav")) as AudioStream
@@ -218,3 +218,6 @@ static func silence(seconds: float) -> AudioStreamWAV:
 	buffer.resize(2 * ceili(seconds * wav.mix_rate))
 	wav.data = buffer
 	return wav
+
+func difficulty() -> String:
+	return options.get("difficulty","BOSS" if options.get("boss",false) else ("HARD" if mode!="echo" or bpm>=140 else "NORMAL"))

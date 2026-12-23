@@ -5,7 +5,7 @@
     const gain = ctx.createGain();
     gain.connect(ctx.destination);
     const effects = new Map(), playing = new Set();
-    let epoch=0, started=0, offset=0, track=null, source=null, loop=false, paused=false;
+    let rate=1, epoch=0, started=0, offset=0, track=null, source=null, loop=false, paused=false;
     let previousKey='', previous=null;
     const bytes = data => {
         if (Uint8Array.fromBase64) return Uint8Array.fromBase64(data);
@@ -28,7 +28,7 @@
         playing.clear();
     }
     function position() {
-        return source ? offset + Math.max(0,ctx.currentTime-started) : offset;
+        return source ? offset + rate*Math.max(0,ctx.currentTime-started) : offset;
     }
     function launch(buffer) {
         track=buffer;
@@ -36,6 +36,7 @@
         if (ctx.state==='suspended') ctx.resume();
         const node=ctx.createBufferSource();
         node.buffer=track;
+        node.playbackRate.value=rate;
         node.loop=loop;
         node.connect(gain);
         started=ctx.currentTime+.016;
@@ -52,10 +53,13 @@
             this.failed=false;
         },
         has(key) {return !!key && key===previousKey && !!previous;},
-        play(key,data,hz,channels,repeating,volume) {
+        speed(speed) {rate=speed;},
+        play(key,data,hz,channels,repeating,volume,speed=1) {
+            rate=speed;
             this.stop();
             loop=repeating;
             this.volume(volume);
+            if (key!==previousKey) { previous=null; previousKey=""; }
             const id=epoch;
             const ready=buffer=>{
                 if(id!==epoch) return;
@@ -92,7 +96,7 @@
             vol.connect(ctx.destination);
             node.onended=()=>{playing.delete(node);node.disconnect();vol.disconnect();};
             playing.add(node);
-            node.start(at<0||!source?0:Math.max(ctx.currentTime,started+at-offset));
+            node.start(at<0||!source?0:Math.max(ctx.currentTime,started+(at-offset)/rate));
         }
     };
     for (const e of ['keydown','pointerdown']) window.addEventListener(e,()=>{

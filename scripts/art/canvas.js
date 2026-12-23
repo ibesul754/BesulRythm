@@ -2,13 +2,13 @@
 // Read one little-endian float display list per frame, in Godot paint order.
 (() => {
     const screen = document.createElement('canvas');
-    const ctx = screen.getContext('2d', {alpha:false, willReadFrequently:true});
+    let ctx = screen.getContext('2d', {alpha:false, desynchronized:true});
     if (!ctx) return;
     screen.id = 'parade-art';
-    screen.style.cssText = 'position:fixed;inset:0;margin:auto;width:min(100vw,177.77778vh);height:min(100vh,56.25vw);pointer-events:none';
+    screen.style.cssText = 'position:fixed;inset:0;margin:0;width:100vw;height:100vh;pointer-events:none';
     document.body.appendChild(screen);
     document.getElementById('canvas').style.opacity='0';
-    const colors = new Map(), textures = [];
+    const colors = new Map(), textures = [], prints = new Map();
     function color(rgb) {
         if (!colors.has(rgb)) colors.set(rgb, '#' + rgb.toString(16).padStart(6, '0'));
         return colors.get(rgb);
@@ -20,26 +20,7 @@
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
     }
-    resize(768);
-    // Ignore loading, app switches and single long stalls. Lower resolution
-    // quickly on sustained pressure and restore detail after steady headroom.
-    const widths=[640,768,960];
-    let tier=1, count=0, elapsed=0, last=0, fast=0;
-    function adapt(now) {
-        const dt=now-last;
-        last=now;
-        if (dt<=0 || dt>500) { count=elapsed=fast=0; return; }
-        elapsed+=dt;
-        if (++count<30) return;
-        const ms=elapsed/count;
-        count=elapsed=0;
-        fast=ms<18.5 ? fast+1 : 0;
-        if (ms>32 && tier>0) resize(widths[--tier]);
-        else if (fast>=6 && tier<widths.length-1) {
-            resize(widths[++tier]);
-            fast=0;
-        }
-    }
+    resize(1920);
     function bytes(encoded) {
         if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded);
         const s = atob(encoded), a = new Uint8Array(s.length);
@@ -63,8 +44,22 @@
             image.src = 'data:image/png;base64,' + data;
             textures[id]=image;
         },
+        // Cache vector backgrounds at display density. Keep a bounded set of
+        // transparent layers, independently of the song and imported textures.
+        bake(id,w,h,data) {
+            const layer=document.createElement('canvas');
+            layer.width=Math.ceil(w*1.5);
+            layer.height=Math.ceil(h*1.5);
+            const main=ctx;
+            try {
+                ctx=layer.getContext('2d');
+                ctx.lineJoin='round';
+                this.paint(data,'[]');
+            } finally {ctx=main;}
+            prints.set(id,layer);
+        },
         paint(data, labels) {
-            adapt(performance.now());
+
             const v = new Float32Array(bytes(data).buffer), strings = JSON.parse(labels);
             const k=screen.width/1280;
             let i=0, text=0;
@@ -149,6 +144,11 @@
                             ctx.strokeText(value,x,y);
                         }
                         ctx.fillText(value,x,y);
+                        break;
+                    }
+                    case 11: {
+                        const layer=prints.get(x),top=v[i++],w=v[i++],h=v[i++];
+                        ctx.drawImage(layer,y,top,w,h);
                         break;
                     }
                     case 10: {

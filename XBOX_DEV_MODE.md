@@ -2,15 +2,15 @@
 
 This is a Windows build kit for a personal sideload. Godot 4.7.2 exports a single-threaded WebGL 2 game. A small x64 WinUI 2 UWP host loads it from the package through WebView2. All gameplay stays in GDScript. The C# in `xbox_uwp/` only runs the Windows host.
 
-**Verification boundary** — The project, game data pack, controller simulation, XML, PowerShell preflight and desktop Compatibility renderer were checked on Linux. A Windows SDK build and a test on your Xbox are still required. WebView2 availability, WebGL 2 acceleration, audio startup and latency depend on the console OS. Keep the original music licensed for your intended use.
+**Verification boundary** — The project, game data pack, controller simulation, XML, PowerShell preflight and desktop Compatibility renderer were checked on Linux. GitHub Actions runs the Windows SDK build. Check playback and frame rate on your physical console. WebView2 availability, WebGL 2 acceleration, audio startup and latency depend on the console OS. Keep the original music licensed for your intended use.
 
-## Xbox 1.1 performance path
+## Update 4 rendering and audio
 
-The Web preset packages two browser adapters. GDScript still owns the game, controller mapping, drawing commands and judgment. PaperSurface sends one display list to Canvas 2D per frame. The small transparent WebGL canvas handles Godot input. Art is presented at 768×432, with a 640×360 fallback on slow devices, upscaled inside the 16:9 TV layout. Web Audio schedules decoded music and effects on the audio device clock. The original Godot rendering and mixer paths remain active on Android and desktop.
+The Web preset packages two browser adapters. GDScript still owns the game, controller mapping, drawing commands and judgment. PaperSurface sends one display list to Canvas 2D per frame. The transparent WebGL canvas handles Godot input. The display canvas stays at 1920×1080. It caches static motifs and preserves vector detail. The game targets 60 FPS. Actual performance depends on the console and WebView runtime. Web Audio schedules decoded music and effects on the audio device clock. The original Godot rendering and mixer paths remain active on Android and desktop.
 
-If the app is hidden or the active controller disconnects, play pauses. Release all controls on reconnect, then press Menu. Both arenas keep the dash direction and recharge status visible. The optional chart property `dash_buffer_ms` defaults to 80 for gamepad input. Set it to 0 to require a fully recharged dash. The Xbox canvas adapts between 640×360, 768×432 and 960×540 and scales to the TV.
+If the app is hidden or the active controller disconnects, play pauses. Release all controls on reconnect, then press Menu. All five arenas keep the dash direction and recharge status visible. The optional chart property `dash_buffer_ms` defaults to 80 for gamepad input. Set it to 0 to require a fully recharged dash.
 
-For diagnostics press Y during Prism Riot! or Monolith Zero! to show FPS and song time. On a cold launch hold LB to use the system compositor instead of requesting software compositing. This is useful if the WebView2 runtime has display issues. Calibrate again after changing audio or video setup.
+For diagnostics press Y in any arena to show FPS and song time. On a cold launch hold LB to use the system compositor instead of requesting software compositing. This is useful if the WebView2 runtime has display issues. Calibrate again after changing audio or video setup.
 
 ## 1. Prepare Windows
 
@@ -64,17 +64,18 @@ The default development identity is `BeatParade.Dev` with publisher `CN=Beat Par
 | Screen or stages | Xbox controls |
 | --- | --- |
 | Menus, pause and results | D-pad or left stick moves focus. **A** selects, **B** goes back. In Settings choose a minus or plus with left/right and press A. |
-| Stage Select | **LB / RB** changes category. **A** opens the focused card. |
+| Stage Select | **LB / RB** changes category. **A** opens the focused card. **X** cycles filters. **Y** chooses a random match. |
 | All stages | **Menu (Start)** pauses or resumes. **B** also pauses or resumes. **View** restarts during play, pause or results. |
-| 1–6 · Call & Response | **A / RT** or **X / LT** answers. For a sustain, keep the same control down until the release mark. **Y** toggles Cue Assist. |
-| 7 · Twin-Drum Citadel! | **X / LT / LB** left, **A / RT / RB** right. **X+A**, **LT+RT** or **LB+RB** within 40 ms for gold slams. |
-| 8–9 · Dodge & Pulse | Left stick for variable speed or D-pad for eight directions. **A / RT / RB** dashes along movement or the last heading. |
-| 10–11 · Tap & Flow | Aim with the left stick. **A / X / LB / RB** strikes. Hold through sliders for assisted tracing. Aim at either twin and strike **X+A** or **LB+RB** together. |
-| 12 · HEIST GROOVE! | **A** taps. Hold **RT** and release at the arrow. Press **X** or **RB** twice in rhythm. **LT+RT** or **LB+RB** slams. **Y** mutes or restores foley. Touch pads return on pointer input. |
+| 1–6, 13 · Call & Response | **A / RT** or **X / LT** answers. For a sustain, keep the same control down until the release mark. **Y** toggles Cue Assist. |
+| 7, 14 · Two hands | **X / LT / LB** left, **A / RT / RB** right. **X+A**, **LT+RT** or **LB+RB** within 40 ms for gold slams. |
+| 8–9, 15–17 · Dodge & Pulse | Left stick for variable speed or D-pad for eight directions. **A / RT / RB** dashes along movement or the last heading. |
+| 10, 11, 19 · Beat Brawl! | **A / LT** parry, **X / RB / RT** counter. **A+X** or **LT+RT** clashes. In Chase hold **RT** for sustains. |
+| 12, 18, 20, 21 · Soundtracks | **A** taps, **RT** holds, **X / RB** twice for doubles, **LT+RT** or **LB+RB** for chords. Y toggles Price foley. |
+| Pause | **Up / Down** chooses the control. **Left / Right** adjusts timing, sound level or speed. **A** confirms. |
 
 - **Calibration** — Enable the TV's low-latency picture mode. Select **Calibrate Audio** and press **A** with ten clicks. The median correction applies across all stages. Settings adjusts it in 5 ms increments within ±500 ms. Recalibrate after changing HDMI, TV or soundbar routing. The conductor reads Web Audio playback time on Xbox and mixer playback position plus time since mix on native targets. It applies output latency and both offsets. A browser cannot measure downstream display and soundbar processing.
-- **Display** — The 1280×720 logical layout scales to a 16:9 display. A 5% safe area leaves 96 horizontal and 54 vertical pixels per edge at 1080p. Change `parade/tv_margin`, `parade/cursor_speed` and `parade/cursor_snap` in `project.godot`. Controller use activates the inset on desktop too. Pointer coordinates stay aligned.
-- **Resources** — The Web preset's data pack is about 46 MiB before the WebAssembly engine. Songs load on selection and the game releases the previous stage's song. WebView2, the WebAssembly heap, decoded audio and GPU buffers add memory beyond the pack. Measure memory and frame pacing in Device Portal on stages 9, 11 and 12. Test both fresh launch and repeated retries.
+- **Display** — The 1280×720 logical layout scales to a 16:9 display. A 5% safe area leaves 96 horizontal and 54 vertical pixels per edge at 1080p. Change `parade/tv_margin` in `project.godot`. Controller use activates the inset on desktop too. Pointer coordinates stay aligned.
+- **Resources** — The Web preset's data pack is about 75 MiB before the WebAssembly engine. Songs load on selection and the game releases the previous stage's song. WebView2, the WebAssembly heap, decoded audio and GPU buffers add memory beyond the pack. Measure memory and frame pacing in Device Portal on stages 9, 11, 12, 17 and 20. Test both fresh launch and repeated retries.
 - **Host** — The package uses the local origin `https://beatparade.example/`, mapped to `www`. It uses the first Windows.Gaming.Input gamepad and sends both triggers in one reading. The browser gamepad path is suppressed while the bridge is active. No server is required on the PC. If the WebGL 2 context or audio is unavailable, test the same files in Edge, confirm WebView2 on the target OS and check the portal logs. A Windows desktop EXE cannot be sideloaded onto Xbox.
 
 ## PC alternative and references

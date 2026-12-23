@@ -64,7 +64,7 @@ func draw_buttons(skin: String="echo") -> void:
 			_heist_button(item,selected==i)
 			back()
 			continue
-		var square: bool = skin in ["arena","flow"]
+		var square: bool = skin in ["arena","brawl"]
 		var radius: float = 1 if square else h
 		if selected == i:
 			box(0,2,w+13,h+14,radius,t.accent if square else white)
@@ -74,9 +74,9 @@ func draw_buttons(skin: String="echo") -> void:
 			continue
 		box(0,2 if down else 6,w,h,radius,ink)
 		box(0,0,w,h,radius,item.color,4 if square else 5)
-		if skin=="flow":
+		if skin=="brawl":
 			paint_line(Vector2(-w/2-2,h/2),Vector2(w/2+7,h/2-2),t.primary,4,true)
-		var fill: Color = white if item.color == t.primary or (square and item.color.get_luminance()<.3) else ink
+		var fill: Color = white if item.color.get_luminance()<.30 else ink
 		var icon_x: float = 0 if item.caption == "" else -w*.5+h*.56
 		if item.icon != "":
 			move(icon_x,0)

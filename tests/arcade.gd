@@ -41,39 +41,6 @@ func chords() -> void:
 	setup({"type":"right","beat":2})
 	expect(judge.strike(1,0,Vector2.ZERO).grade=="miss","wrong side")
 
-func flow() -> void:
-	var circle: Dictionary = {"type":"circle","x":.25,"y":.5,"beat":2}
-	var start: Vector2 = ArcadeChart.point(circle)
-	setup(circle)
-	expect(judge.strike(1,0,start+Vector2(51,0)).grade=="miss","outside radius")
-	expect(judge.strike(1,0,start+Vector2(50,0)).grade=="perfect","inclusive seal")
-	var twin: Dictionary = {"type":"twin","x":.25,"y":.5,"x2":.75,"y2":.5,"beat":2}
-	setup(twin)
-	judge.strike(1,101,start,true)
-	expect(judge.strike(1.02,102,start,true).is_empty(),"touch must cover both")
-	expect(judge.strike(1.03,102,ArcadeChart.point(twin,true),true).grade=="perfect","distinct touches")
-	var slide: Dictionary = {"type":"slider","path":[[.25,.5],[.75,.5]],"duration":2,"beat":2}
-	setup(slide)
-	expect(ArcadeChart.curve(slide,.5)==ArcadeChart.FIELD.get_center(),"linear midpoint")
-	judge.strike(1,0,start)
-	expect(judge.trace(1.08,Vector2.ZERO,120,true).is_empty(),"short tracking gap")
-	expect(judge.trace(1.09,Vector2.ZERO,120,true).grade=="miss","broken tracking")
-	setup(slide)
-	judge.strike(1,0,start)
-	expect(judge.trace(1.5,ArcadeChart.curve(slide,.5),120,false).grade=="miss","early release")
-	setup(slide)
-	judge.strike(.965,0,start)
-	var end: Dictionary = {}
-	for i: int in range(1,101):
-		end = judge.trace(1+i*.01,ArcadeChart.curve(slide,i*.01),120,true)
-	expect(end.grade=="perfect" and absf(end.delta_ms+35)<.00001,"trace preserves head timing")
-	var chart: Dictionary = StageConfig.read_map(paths[10])
-	for invalid: Dictionary in [{"type":"circle","beat":0,"x":1.1,"y":0},{"type":"slider","beat":0,"duration":2,"path":[[0,1]]},{"type":"twin","beat":0,"x":0,"y":0}]:
-		chart.events = [invalid]
-		expect(StageConfig.validate(chart)!="","reject invalid flow event")
-	chart.events = [slide,{"type":"circle","beat":3,"x":0,"y":0}]
-	expect(StageConfig.validate(chart)!="","overlap rejected")
-
 func arena() -> void:
 	var source: Dictionary = StageConfig.read_map(paths[7])
 	var first: Dictionary = source.events[0]
@@ -134,24 +101,26 @@ func integration() -> void:
 	var prefs: Preferences = Preferences.new()
 	prefs.path = game.prefs.path
 	prefs.restore()
-	expect(prefs.records.size()==12,"twelve persistent grades")
+	expect(prefs.records.size()==21,"all persistent grades")
 	for stage: StageConfig in game.roster:
 		expect(prefs.records[stage.id].score==100000,"best "+stage.title)
-	for i: int in [6,10,11]:
+	for i: int in [6,9,10,11,13,17,18,19,20]:
 		launch(i)
 		for note: Dictionary in game.judge.notes:
 			var e: Dictionary = note.event
-			if e.type not in ["chord","twin"]:
+			if e.type not in ["chord","clash"]:
+				if game.judge.duel:
+					game.judge.strike(note.time,int(e.type=="counter"))
 				continue
 			clock._set_time(note.time)
-			var a: Vector2 = ArcadeChart.point(e) if i==10 else (HeistControls.CENTERS[0] if i==11 else Vector2(300,315))
-			var b: Vector2 = ArcadeChart.point(e,true) if i==10 else (HeistControls.CENTERS[2] if i==11 else Vector2(815,315))
+			var a: Vector2 = Vector2(300,315) if i in [6,13] else HeistControls.CENTERS[0]
+			var b: Vector2 = Vector2(815,315) if i in [6,13] else HeistControls.CENTERS[2]
 			touch(3,a,true)
 			clock._set_time(note.time+.037)
 			touch(8,b,true)
 			touch(3,a,false)
 			touch(8,b,false)
-			expect(game.judge.count("perfect")==1 and game.judge.strays==0,"touch chord "+str(i+1))
+			expect(game.judge.history.back().grade=="perfect" and game.judge.history.back().event==e and game.judge.strays==0,"touch chord "+str(i+1))
 			break
 	launch(7)
 	touch(2,Vector2(300,350),true)
@@ -171,7 +140,6 @@ func integration() -> void:
 
 func run() -> void:
 	chords()
-	flow()
 	arena()
 	integration()
 	print("Arcade: %d checks, %d failures"%[checks,failures])

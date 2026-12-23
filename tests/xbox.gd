@@ -36,7 +36,7 @@ func validate_files() -> void:
 		"ui_up":[11,-2],"ui_down":[12,-2],"move_left":[13,-1],"move_right":[14,-1],
 		"move_up":[11,-2],"move_down":[12,-2],"mode_prev":[9],"mode_next":[10],
 		"pause":[6],"restart":[4],"hand_left":[2,9,-5],"hand_right":[0,10,-6],
-		"dash":[0,10,-6],"vault_tap":[0],"vault_double":[2,10],"vault_hold":[-6],
+		"parry":[0,9,-5],"counter":[2,10,-6],"dash":[0,10,-6],"vault_tap":[0],"vault_double":[2,10],"vault_hold":[-6],
 		"toggle_assist":[3],"toggle_foley":[3]}
 	for action: String in bindings:
 		check(InputMap.has_action(action),"missing action "+action)
@@ -106,10 +106,11 @@ func navigation() -> void:
 	tap(JOY_BUTTON_A)
 	check(game.screen==game.Screen.SELECT and game.selected==0,"confirm into collection")
 	tap(JOY_BUTTON_RIGHT_SHOULDER)
-	check(game.tab==1 and game.visible_ids==[7,8],"RB category")
+	check(game.tab==1 and game.visible_ids==[7,8,14,15,16],"RB category")
 	tap(JOY_BUTTON_LEFT_SHOULDER)
 	check(game.tab==0,"LB category")
 	tap(JOY_BUTTON_DPAD_DOWN)
+	tap(JOY_BUTTON_DPAD_LEFT)
 	tap(JOY_BUTTON_DPAD_LEFT)
 	check(game.selected==3,"grid focus")
 	var tx: Transform2D = root.canvas_transform
@@ -155,8 +156,8 @@ func replay(index: int) -> void:
 				move(JOY_AXIS_TRIGGER_RIGHT,.44)
 				check(not game.judge.held.is_empty(),"trigger hysteresis")
 			"hold_end": move(JOY_AXIS_TRIGGER_RIGHT,.1)
-			"left","double": tap(JOY_BUTTON_X)
-			"chord":
+			"left","double","counter": tap(JOY_BUTTON_X)
+			"chord","clash":
 				match slams%3:
 					0:
 						game.bridge.read([0,0,0,.92,.92])
@@ -225,44 +226,6 @@ func arena(index: int) -> void:
 	game.bridge.read([0,0,0,0,0])
 	check(game.screen==game.Screen.PLAY and clock.is_playing,"neutral then Start resumes")
 
-func flow(index: int) -> void:
-	start(index)
-	var pad: ParadePad = game.pad
-	var p: Vector2 = game.pointer_pos
-	move(JOY_AXIS_LEFT_X,-1)
-	check(pad.aim(p,.016,game.judge,0,2).x<p.x,"cursor follows stick")
-	move(JOY_AXIS_LEFT_X,0)
-	var elapsed: float = 0
-	for note: Dictionary in game.judge.notes:
-		var e: Dictionary = note.event
-		p = ArcadeChart.point(e)
-		# Move using only analog events at 60 Hz, including the widest jumps.
-		while elapsed<note.time:
-			var dt: float = minf(1.0/60,note.time-elapsed)
-			elapsed += dt
-			var direction: Vector2 = (p-game.pointer_pos).limit_length(65)/65
-			move(JOY_AXIS_LEFT_X,direction.x)
-			move(JOY_AXIS_LEFT_Y,direction.y)
-			game.pointer_pos = pad.aim(game.pointer_pos,dt,game.judge,clock.seconds_to_beats(elapsed),game.stage.options.approach)
-		move(JOY_AXIS_LEFT_X,0)
-		move(JOY_AXIS_LEFT_Y,0)
-		seek(note.time)
-		check(game.pointer_pos.distance_to(p)<game.judge.radius,"reach seal at beat "+str(e.beat))
-		if e.type=="slider":
-			button(JOY_BUTTON_A,true)
-			for step: int in range(1,21):
-				clock._set_time(clock.beats_to_seconds(e.beat+e.duration*step/20.0))
-				game.pointer_pos = pad.aim(game.pointer_pos,.016,game.judge,clock.song_beat,2)
-				game._trace(true)
-			elapsed = clock.song_time_sec
-			button(JOY_BUTTON_A,false)
-		elif e.type=="twin":
-			tap(JOY_BUTTON_X)
-			tap(JOY_BUTTON_A)
-		else:
-			tap(JOY_BUTTON_LEFT_SHOULDER)
-	check(game.judge.count("perfect")==game.judge.notes.size(),"seal and rail stage "+str(index+1))
-
 func run() -> void:
 	validate_files()
 	game = load("res://scenes/main.tscn").instantiate()
@@ -274,14 +237,15 @@ func run() -> void:
 		replay(index)
 	arena(7)
 	arena(8)
-	flow(9)
-	flow(10)
+	for i: int in [9,10,12,13,17,18,19,20]:
+		replay(i)
 	replay(11)
 	var muted: bool = game.prefs.heist_muted
 	game.bridge.read([32,0,0,0,0])
 	game.bridge.read([0,0,0,0,0])
 	check(game.prefs.heist_muted!=muted,"host Y toggle")
 	var finger: InputEventScreenTouch = InputEventScreenTouch.new()
+	game.input_mode.switched = -2000
 	finger.position = root.canvas_transform*HeistControls.CENTERS[0]
 	finger.pressed = true
 	root.push_input(finger,true)

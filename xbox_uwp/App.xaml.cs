@@ -147,7 +147,7 @@ namespace BeatParade
             // Windows left Y points up. Godot positive Y points down. Keep both
             // triggers in one packet so simultaneous slams share one sample.
             // Suppress noise at rest without dropping button edges or diagonals.
-            bool idle = p.LeftThumbstickX * p.LeftThumbstickX + p.LeftThumbstickY * p.LeftThumbstickY < .0225;
+            bool idle = p.LeftThumbstickX * p.LeftThumbstickX + p.LeftThumbstickY * p.LeftThumbstickY < .0625;
             var packet = string.Format(CultureInfo.InvariantCulture, "[{0},{1:F3},{2:F3},{3:F3},{4:F3}]",
                 (uint)p.Buttons, idle ? 0 : p.LeftThumbstickX, idle ? 0 : -p.LeftThumbstickY,
                 p.LeftTrigger < .1 ? 0 : p.LeftTrigger, p.RightTrigger < .1 ? 0 : p.RightTrigger);

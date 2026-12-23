@@ -1,4 +1,4 @@
-"""Regenerate the eleven original songs, menu loop and effects as mono PCM16."""
+"""Regenerate the original songs, menu loop and effects as mono PCM16."""
 import wave
 import math
 import struct
@@ -302,16 +302,7 @@ def arcade(tag, bpm, bars, roots, phrases, melody, meter=4):
             if meter==4:
                 note(at,'taiko',35,.63,.93)
             break
-        if meter==3:
-            note(at,'piano',base,.29,1.1)
-            for tick in (1,2):
-                for gap in (12+third,19,22 if chord<0 else 23):
-                    note(at+tick+(gap-15)*.006,'piano',base+gap,.105,.59)
-                note(at+tick,'brush',66,.046)
-            if part in (1,3):
-                for j,gap in enumerate((12,19,24,27,24,19)):
-                    note(at+j*.5,'glass',base+gap,.042,.45)
-        elif 'citadel' in tag:
+        if 'citadel' in tag:
             for k in ([0,1.5,2,3.5] if bar%2 else [0,.75,2.5,3]):
                 note(at+k,'taiko',36 if k==0 else 43,.51,.47)
             for k in (1,3):
@@ -322,9 +313,8 @@ def arcade(tag, bpm, bars, roots, phrases, melody, meter=4):
             note(at,'chip',base,.31,.65)
         else:
             boss = 'monolith' in tag
-            ink = 'inkrush' in tag
             breakdown = part==2 and bar%8<3
-            kicks = ([0,.75,1.75,2.5,3.25] if bar%2 else [0,.5,1.5,2.75]) if boss else ([0,1.5,2,3.5] if ink else [0,1,2,3])
+            kicks = ([0,.75,1.75,2.5,3.25] if bar%2 else [0,.5,1.5,2.75]) if boss else [0,1,2,3]
             for k in kicks[:1] if breakdown else kicks:
                 note(at+k,'kick',36,.64)
             for k in (1,3):
@@ -337,9 +327,9 @@ def arcade(tag, bpm, bars, roots, phrases, melody, meter=4):
             if bar%8==7:
                 for j in range(8):
                     note(at+3+j/8,'pop',52+j,.06+.026*j,.071)
-            for k in ([0,2] if ink else [.5,1.75,3.5]):
+            for k in [.5,1.75,3.5]:
                 for gap in (12,12+third,19):
-                    note(at+k,'piano' if ink else 'brass',base+gap,.083,.37 if ink else .135)
+                    note(at+k,'brass',base+gap,.083,.135)
         phrase = phrases[(bar+part)%len(phrases)]
         for j,(step,pitch) in enumerate(phrase):
             if part==2 and bar%4==0 and j%2:
@@ -348,7 +338,7 @@ def arcade(tag, bpm, bars, roots, phrases, melody, meter=4):
             length = .42 if meter==3 else .19
             note(at+step,melody,n,.145,length)
             note(at+step+.75,melody,n,.035,length)
-            if part==3 or ('inkrush' in tag and part==1):
+            if part==3:
                 note(at+step,'lead',n-12,.084,.24)
         if bar%8==6 and meter==4:
             note(at+2,'swish',65,.085,.67)
@@ -364,21 +354,17 @@ arcade('stage_08_prism',138,30,[-41,37,44,39],[
 arcade('stage_09_monolith',162,36,[-35,36,-35,-42,43,-40,36,-42],[
     [(0,59),(.75,66),(1.5,71),(2.75,72)],[(0,72),(.5,71),(2,67),(2.5,66),(3.75,60)],
     [(.25,59),(.75,62),(1.75,66),(3,71)],[(0,78),(1,71),(1.5,72),(2,66),(3.25,62)]],'grit')
-arcade('stage_10_waltz',118,34,[-45,-40,41,36,-38,-45,41,40],[
-    [(0,76),(1,81),(1.5,83),(2,84)],[(0,83),(1.5,79),(2,76)],
-    [(0,77),(.5,81),(1,84),(2,88)],[(0,86),(1,84),(2,79),(2.5,76)]],'flute',3)
-arcade('stage_11_inkrush',152,32,[-38,34,41,36,-38,34,36,45],[
-    [(0,74),(.5,77),(1,81),(1.5,86),(2.5,84),(3,81)],[(0,82),(.75,81),(1.5,77),(2,74),(3.5,70)],
-    [(0,72),(.5,77),(1,81),(2,84),(2.5,89),(3,86)],[(0,84),(1,79),(2,76),(2.5,74),(3.5,72)]],'piano')
 
+# Preserve the timbre of the arcade foley bank when songs are added or removed.
+seed = 2569614618
+cache.clear()
 for file, sounds in {
     'taiko_left':[('taiko',46,.73)], 'taiko_right':[('taiko',55,.64),('wood',83,.35)],
     'slam':[('taiko',35,.79),('taiko',47,.49),('brush',60,.28)],
     'laser_charge':[('siren',66,.32)], 'laser_zap':[('zap',68,.47)],
     'dash':[('swish',48,.51)],'graze':[('glass',88,.29),('glass',95,.24)],
-    'ink_pop':[('wood',77,.55),('glass',89,.23)], 'slider_hum':[('flute',72,.18),('flute',79,.13)],
 }.items():
-    span = .75 if file=='slider_hum' else (.22 if file=='dash' else .46)
+    span = (.22 if file=='dash' else .46)
     data = [0.]*round(span*RATE)
     for patch,n,v in sounds:
         for i,sample in enumerate(instrument(patch,n,span)):
@@ -387,3 +373,93 @@ for file, sounds in {
 
 # Separate entry point for editing the custom stage without rendering the other songs.
 import generate_heist_foley
+
+# Update 4. Separate orchestrations share an instrument cache and a mono master.
+RATE = 24000
+seed = 58
+cache.clear()
+def score(tag,bpm,voice,roots,lead,kicks,rhythm):
+    pulse = 60/bpm
+    song = [0.]*round(132*pulse*RATE)
+    def add(b,key,n,g,d=.23):
+        i=round(b*pulse*RATE)
+        for j,z in enumerate(instrument(key,n,d)):
+            if i+j>=len(song): break
+            song[i+j]+=g*z
+    for bar in range(33):
+        b=4*bar
+        root=roots[bar%8]
+        r=abs(root)
+        intervals=[0,3 if root<0 else 4,7,10 if root<0 else 9,12,15 if root<0 else 16,19]
+        if bar==32:
+            for sem in [0,7,12,19,24]: add(b,voice,r+sem,.16,1.22)
+            add(b,'taiko',37,.48,.94)
+            break
+        drop=bar>=24
+        rest=16<=bar<19
+        if not rest:
+            for beat in kicks: add(b+beat,'kick',38,.54)
+            for i in [1,3]:
+                add(b+i,'pop',51,.23,.17)
+                add(b+i+.015,'brush',60,.13,.16)
+            for i in range(8):
+                swing=.12 if 'brass' in tag and i%2 else 0
+                add(b+i/2+swing,'hat',70,.067 if i%2 else .029,.09)
+        for i,k in enumerate(rhythm if not rest else [0,2]):
+            add(b+k,'grit' if voice in ['grit','chip','rush'] else 'slap',r+[0,12,7,0,12,7][i],.27,.26)
+        for j in ([0,1.5,3] if bar%2 else [.5,2.5]):
+            for k in [1,2,4]: add(b+j,'brass' if 'brass' in tag else 'rhodes',r+12+intervals[k],.072,.26)
+        phrase=lead[(bar+(1 if bar>=8 else 0))%len(lead)]
+        for j,(sub,degree) in enumerate(phrase):
+            if rest and j%2: continue
+            m=r+24+intervals[degree]
+            add(b+sub,voice,m,.156,.33 if j==0 else .19)
+            if bar>=8: add(b+sub+.75,voice,m,.043,.17)
+            if drop: add(b+sub,'lead',m-12,.086,.21)
+        if 'iron' in tag or 'bell' in tag:
+            for sub in [0,2.5,3.5]: add(b+sub,'taiko',42 if sub==0 else 49,.23,.39)
+        if bar%8==7:
+            for i in range(6): add(b+3+i/6,'pop',46+i,.083+i*.028,.093)
+            add(b+2.5,'swish',53,.18,.51)
+    write('music/'+tag,song)
+
+score('stage_10_iron',140,'grit',[-38,34,-38,36,-38,41,36,-33],
+      [[(0,0),(.75,2),(1.5,4),(3,1)],[(.5,2),(1,4),(2,3),(2.5,2),(3.5,0)],[(0,4),(1.5,5),(2,4),(3,2)]],[0,.75,2,2.5],[0,.5,1.5,2,3])
+score('stage_11_brass',158,'brass',[-36,-41,34,39,-36,44,38,43],
+      [[(0,0),(.63,1),(1,2),(2.63,3),(3,2)],[(0,5),(1.63,4),(2,2),(3.63,0)],[(.63,3),(1,2),(2.63,1),(3,0)]],[0,1.63,2.63],[0,1,2,3])
+score('stage_13_sushi',134,'bars',[41,36,-38,-33,34,41,-43,36],
+      [[(.5,2),(1,3),(1.5,4),(2.5,2),(3,0)],[(0,1),(.75,2),(2,4),(2.5,3),(3.5,2)],[(0,0),(1,4),(2.5,2),(3,4)]],[0,1.5,2,3.5],[0,1.5,2.5,3])
+score('stage_14_bell',154,'flute',[-40,43,38,-45,-40,36,38,-40],
+      [[(0,0),(.5,2),(1,4),(2.5,3),(3,2)],[(0,4),(1,2),(1.5,1),(3,0)],[(0,2),(.5,4),(1.5,5),(2,4),(3,2)]],[0,2,3],[0,1,2.5,3.5])
+score('stage_15_vector',142,'lead',[-37,33,40,35,-37,40,35,42],
+      [[(.5,1),(1.5,2),(2,4),(2.75,3)],[(0,4),(.75,2),(1.5,0),(3.5,1)]],[0,1,2,3],[.5,1.5,2.5,3.5])
+score('stage_16_lattice',156,'chip',[-42,-42,38,-37,35,38,40,-37],
+      [[(0,0),(.5,2),(.75,4),(1.5,5),(2.25,4),(3,1)],[(0,4),(.75,5),(1.5,2),(2,4),(3.25,0)]],[0,.75,1.5,2.5,3.25],[0,.75,1.5,2.25,3,3.5])
+score('stage_17_eclipse',168,'rush',[-36,37,-36,34,32,-41,37,43],
+      [[(0,2),(1.5,1),(2,0),(3.5,2)],[(0,0),(.5,2),(1,4),(2.5,3),(3,2)],[(.5,4),(1,2),(2,1),(2.5,0)]],[0,1.5,2,2.75,3.5],[0,.5,1.5,2.5,3.5])
+
+for name,patch,n in [('parry','wood',89),('counter','swish',63),('clash','taiko',40),('fake','wind',54),('board','wood',65),('knife','hat',83),('bronze','glass',76),('gong','taiko',47)]:
+    dur=.13 if name in ['parry','knife','board'] else .36
+    data=instrument(patch,n,dur)
+    def metallic(t):
+        return sum(math.sin(i*t*TAU) for i in (1171,2165,3791))*math.exp(-24*t)*.12
+    write('sfx/'+name,[z*.48+(metallic(i/RATE) if name in ['parry','clash','counter'] else 0) for i,z in enumerate(data)])
+
+# Filtered transients, no oscillators in soundtrack foley.
+for tag,depth,tail,level in [('snap',.55,49,.34),('rim',.82,35,.49),('petal',.91,29,.23),('block',.74,65,.41)]:
+    for kind,factor in [('tap',1),('double',1.25),('hold_tick',.38),('release',.83),('chord',1.65),('miss',.72),('cue',.81)]:
+        pcm=[]
+        low=slow=last=0
+        for i in range(round(RATE*.18)):
+            t=i/RATE
+            seed=(1664525*seed+1013904223)&0xffffffff
+            noise=seed/2147483648-1
+            low+= (noise-low)*(1-depth)
+            slow+=(noise-slow)*.06
+            transient=low-slow+.45*(noise-last)*math.exp(-210*t)
+            last=noise
+            z=slow*3 if kind=='miss' else transient+slow*(2.6 if kind=='chord' else .52)
+            env=math.exp(-tail*t)
+            if kind in ('double','chord') and t>.022: env+=.65*math.exp(-tail*(t-.022))
+            pcm.append(z*env*level*factor*min(1,i/6))
+        write('sfx/'+tag+'_'+kind,pcm)

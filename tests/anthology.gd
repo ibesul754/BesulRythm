@@ -15,12 +15,12 @@ func _initialize() -> void:
 func run() -> void:
 	var roster: Array[StageConfig] = []
 	var paths: PackedStringArray = ProjectSettings.get_setting("parade/stages")
-	expect(paths.size()==12,"twelve stages")
+	expect(paths.size()==21,"complete roster")
 	for i: int in paths.size():
 		var raw: Dictionary = StageConfig.read_map(paths[i])
 		expect(StageConfig.validate(raw)=="","valid "+paths[i])
-		expect(raw.id=="stage_%02d"%(i+1),"unique stage id")
-		expect(raw.bpm==[120,88,112,128,142,150,156,138,162,118,152,91.998496][i],"intended tempo")
+		expect(raw.id==({9:"duel_iron",10:"duel_brass"}.get(i,"stage_%02d"%(i+1))),"unique stage id")
+		expect(raw.bpm==[120,88,112,128,142,150,156,138,162,140,158,91.998496,134,154,142,156,168,115,112,112,100.1647][i],"intended tempo")
 		for key: String in ["scene_path","theme_path","audio_path","menu_path"]:
 			var file: String = raw.get(key,"res://assets/audio/music/menu.wav") if key=="menu_path" else raw[key]
 			expect(ResourceLoader.exists(file),file)
@@ -30,7 +30,7 @@ func run() -> void:
 			expect(load(file) is AudioStreamWAV,file)
 		var stage: StageConfig = StageConfig.open(paths[i])
 		roster.append(stage)
-		expect((stage.music is AudioStreamMP3 if i==11 else stage.music is AudioStreamWAV) and stage.music.get_length()>40,"full song")
+		expect((stage.music is AudioStreamMP3 if stage.category==3 else stage.music is AudioStreamWAV) and stage.music.get_length()>40,"full song")
 		expect(stage.theme.resource_path==raw.theme_path and stage.scene.resource_path==raw.scene_path,"no fallback")
 		expect(stage.music.resource_path==raw.audio_path,"correct song")
 		for actor: CharacterConfig in stage.characters:
@@ -53,15 +53,11 @@ func run() -> void:
 			if stage.mode=="echo":
 				result = judge.release(note.time) if e.type=="hold_end" else judge.tap(note.time)
 			else:
-				var target: Vector2 = ArcadeChart.point(e) if stage.mode=="flow" else Vector2.ZERO
-				result = judge.release(note.time) if e.type=="hold_end" else judge.strike(note.time,int(e.type=="right"),target)
-				if e.type in ["chord","twin"]:
+				var target: Vector2 = Vector2.ZERO
+				result = judge.release(note.time) if e.type=="hold_end" else judge.strike(note.time,int(e.type in ["right","counter"] or e.get("gesture")=="double"),target)
+				if e.type in ["chord","clash"]:
 					expect(result.is_empty(),"first chord hand")
 					result = judge.strike(note.time,1,target)
-				elif e.type=="slider":
-					for frame: int in range(1,121):
-						var u: float = frame/120.0
-						result = judge.trace(note.time+e.duration*60.0/stage.bpm*u,ArcadeChart.curve(e,u),stage.bpm,frame<120)
 			expect(result.grade=="perfect" and result.delta_ms==0,"exact chart hit")
 		if stage.mode=="arena":
 			for e: Dictionary in stage.events:

@@ -17,11 +17,11 @@ var fever: bool:
 var strays: int = 0
 var held: Dictionary = {}
 var sync_ms: float = 40.0
-var radius: float = 50.0
-var slider: Dictionary = {}
 var pending: Dictionary = {}
 var late_hand: Dictionary = {}
-var last_trace: float = 0.0
+var cursor: int = 0
+var duel: DuelState
+var stage_clear: bool = false
 var arena_total: int = 0
 var arena_cleared: int = 0
 var damage: int = 0
@@ -58,7 +58,9 @@ static func expand(events: Array[Dictionary]) -> Array[Dictionary]:
 
 func setup(events: Array[Dictionary], bpm: float, limits: Array[float]) -> void:
 	windows = limits
-	slider = {}
+	cursor = 0
+	duel = null
+	stage_clear = false
 	pending = {}
 	late_hand = {}
 	arena_total = 0
@@ -78,7 +80,7 @@ func setup(events: Array[Dictionary], bpm: float, limits: Array[float]) -> void:
 	for event: Dictionary in expand(events):
 		if event.type=="hazard":
 			arena_total += 1
-		if event.type in ["hit","hold_start","hold_end","left","right","chord","circle","slider","twin"]:
+		if event.type in ["hit","hold_start","hold_end","left","right","chord","parry","counter","clash"]:
 			notes.append({"time": event.beat * 60.0 / bpm, "event": event, "done": false,
 				"scale": event.get("window_scale", 1.0)})
 			if event.type == "hold_start":
@@ -126,10 +128,13 @@ func release(time: float) -> Dictionary:
 
 func expire(time: float) -> Array[Dictionary]:
 	var expired: Array[Dictionary] = []
-	for note: Dictionary in notes:
+	for i: int in range(cursor,notes.size()):
+		var note: Dictionary = notes[i]
+		if note.time>time and not note.has("first"):
+			break
 		if not note.done and note.has("first") and (time-note.first)*1000.0>sync_ms+.000001:
 			expired.append(_timeout_chord(note))
-		elif not note.done and not note.has("first") and not note.get("tracing",false) and (time - note.time) * 1000.0 > windows[2] * note.scale + 0.000001:
+		elif not note.done and not note.has("first") and (time - note.time) * 1000.0 > windows[2] * note.scale + 0.000001:
 			if note.event.type == "hold_end":
 				held = {}
 			expired.append(_record(note, "miss", INF))
@@ -137,6 +142,10 @@ func expire(time: float) -> Array[Dictionary]:
 
 func _record(note: Dictionary, result: String, delta_ms: float) -> Dictionary:
 	note.done = true
+	while cursor<notes.size() and notes[cursor].done:
+		cursor += 1
+	if duel:
+		duel.resolve(note.event,result)
 	combo = 0 if result in ["miss","half"] else combo + 1
 	best = maxi(best, combo)
 	var credit: float = float({"perfect": 1.0, "good": 0.75, "early": 0.4, "late": 0.4, "miss": 0.0, "half": 0.5}[result])
@@ -154,6 +163,8 @@ func accuracy() -> float:
 	return 100.0 * points / maxi(1, notes.size() + strays)
 
 func rank() -> String:
+	if duel and not duel.won:
+		return "Try Again"
 	return "SUPERB!" if accuracy() >= 90 else ("OK" if accuracy() >= 70 else "Try Again")
 
 func count(kind: String) -> int:
@@ -168,8 +179,7 @@ func _timeout_chord(note: Dictionary) -> Dictionary:
 	late_hand = note
 	return _record(note,"half",note.error)
 
-func strike(time: float, hand: int, aim: Vector2, touch: bool = false, pad: String = "", trigger_chord: bool = false) -> Dictionary:
-	# Keyboard twins share the cursor. Two fingers must occupy opposite seals.
+func strike(time: float, hand: int, _position: Vector2 = Vector2.ZERO, _touch: bool = false, pad: String = "", trigger_chord: bool = false) -> Dictionary:
 	if not held.is_empty():
 		return {}
 	if not pending.is_empty():
@@ -179,18 +189,12 @@ func strike(time: float, hand: int, aim: Vector2, touch: bool = false, pad: Stri
 		if spread > sync_ms+.000001:
 			return _timeout_chord(pending)
 		if hand!=pending.hand:
-			if pending.event.type=="twin":
-				var side: int = _side(pending.event,aim)
-				if side<0 or (touch and side==pending.side):
-					return {}
 			var chord: Dictionary = pending
 			pending = {}
 			var err: float = (time-chord.time)*1000.0
 			var worst: float = err if absf(err)>absf(chord.error) else chord.error
 			var tier: String = grade(worst,chord.scale)
 			return _record(chord,tier if tier in ["perfect","good"] else "half",worst)
-		return {}
-	if not slider.is_empty():
 		return {}
 	var nearest: Dictionary = {}
 	var delta_ms: float = INF
@@ -199,9 +203,6 @@ func strike(time: float, hand: int, aim: Vector2, touch: bool = false, pad: Stri
 			continue
 		var d: float = (time-note.time)*1000
 		if absf(d)>=absf(delta_ms) or grade(d,note.scale)=="miss":
-			continue
-		var e: Dictionary = note.event
-		if e.type in ["circle","slider","twin"] and _side(e,aim)<0:
 			continue
 		delta_ms = d
 		nearest = note
@@ -219,56 +220,25 @@ func strike(time: float, hand: int, aim: Vector2, touch: bool = false, pad: Stri
 	var event: Dictionary = nearest.event
 	# The controller's right trigger doubles as a slam hand. Touch HOLD
 	# remains exclusively a sustain, including on a pending second edge.
-	if event.type=="chord" and (hand<0 or (pad=="hold" and not trigger_chord)):
+	if event.type in ["chord","clash"] and (hand<0 or (pad=="hold" and not trigger_chord)):
 		return _record(nearest,"miss",delta_ms)
-	if pad!="" and event.type!="chord":
-		var expected: String = "hold" if event.type=="hold_start" else event.get("gesture","tap")
+	if pad!="" and event.type not in ["chord","clash"]:
+		var expected: String = "hold" if event.type=="hold_start" else ("double" if event.type=="counter" else event.get("gesture","tap"))
 		if pad!=expected:
 			return _record(nearest,"miss",delta_ms)
 	if nearest.has("release"):
 		held = nearest.release
-	if event.type in ["chord","twin"]:
+	if event.type in ["chord","clash"]:
 		pending = nearest
 		pending.first = time
 		pending.error = delta_ms
 		pending.hand = hand
-		pending.side = _side(event,aim) if event.type=="twin" else 0
 		return {}
-	if event.type=="slider":
-		slider = nearest
-		slider.tracing = true
-		slider.error = delta_ms
-		last_trace = time
-		return {}
-	if (event.type=="left" and hand!=0) or (event.type=="right" and hand!=1):
+	if duel and event.get("gesture")=="double" and hand!=1:
+		return _record(nearest,"miss",delta_ms)
+	if (event.type in ["left","parry"] and hand!=0) or (event.type in ["right","counter"] and hand!=1):
 		return _record(nearest,"miss",delta_ms)
 	return _record(nearest,grade(delta_ms,nearest.scale),delta_ms)
 
-func _side(e: Dictionary,p: Vector2) -> int:
-	if p.distance_to(ArcadeChart.point(e))<=radius:
-		return 0
-	if e.type=="twin" and p.distance_to(ArcadeChart.point(e,true))<=radius:
-		return 1
-	return -1
-
-func trace(time: float, aim: Vector2, bpm: float, down: bool) -> Dictionary:
-	if slider.is_empty():
-		return {}
-	var note: Dictionary = slider
-	var duration: float = note.event.duration*60.0/bpm
-	var u: float = (time-note.time)/duration
-	var near: bool = aim.distance_to(ArcadeChart.curve(note.event,u))<=radius*1.35
-	var broken: bool = time-last_trace>.085 and not near
-	if near:
-		last_trace = time
-	if u<1-.000001 and down and not broken:
-		return {}
-	slider = {}
-	var finish: bool = near and not broken and (u>=1 or (1-u)*duration<=.075)
-	return _record(note,grade(note.error,note.scale) if finish else "miss",note.error)
-
 func finish() -> void:
-	if not slider.is_empty():
-		_record(slider,"miss",INF)
-		slider = {}
 	expire(INF)

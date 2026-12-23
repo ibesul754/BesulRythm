@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/theme_config.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/LilitaOne-Regular.ttf" id="2"]
+
+[resource]
+script = ExtResource("1")
+font = ExtResource("2")
+background = Color(0.360784,0.580392,0.988235,1)
+primary = Color(0.784314,0.298039,0.047059,1)
+secondary = Color(0.0,0.658824,0.0,1)
+accent = Color(0.972549,0.721569,0.0,1)
+ink = Color(0.137255,0.121569,0.180392,1)
+paper = Color(1.0,1.0,1.0,1)
+sky_detail = Color(0.619608,0.862745,1.0,1)
+leaf = Color(0.094118,0.466667,0.278431,1)
+hitstop_sec = 0.063

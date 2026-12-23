@@ -78,6 +78,7 @@ static func distance(e: Dictionary,u: float,p: Vector2) -> float:
 	var v: Vector2 = p-origin(e)
 	var radius: float = e.width*.5
 	match e.shape:
+		"diamond": return absf(absf(v.x)+absf(v.y)-(1-u)*850)*.707107-radius
 		"ring": return absf(v.length()-u*900)-radius
 		"burst":
 			var step: float = TAU/e.rays
