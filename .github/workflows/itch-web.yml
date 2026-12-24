@@ -38,9 +38,9 @@ jobs:
         run: |
           $editor = Join-Path $env:RUNNER_TEMP 'godot\Godot_v4.7.2-stable_win64_console.exe'
           New-Item -ItemType Directory -Force build/web | Out-Null
-          & $editor --headless --path . --editor --import
+          & $editor --headless --path . --import
           if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
-          & $editor --headless --path . --export-release 'itch.io Web' build/web/index.html
+          & $editor --headless --verbose --path . --export-release 'itch.io Web' (Join-Path $PWD 'build/web/index.html')
           if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
           foreach ($part in 'index.html','index.js','index.wasm','index.pck') {
             if (!(Test-Path "build/web/$part")) { throw "Missing $part" }
