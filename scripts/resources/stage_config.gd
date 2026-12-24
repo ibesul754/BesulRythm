@@ -57,6 +57,12 @@ static func validate(data: Variant) -> String:
 		if not number(value) or value <= previous:
 			return "Windows must be positive and increasing"
 		previous = value
+	if data.has("short_start_sec") or data.has("short_end_sec"):
+		if not number(data.get("short_start_sec")) or not number(data.get("short_end_sec")) or data.short_start_sec<0:
+			return "Invalid cut bounds"
+		var length: float = data.short_end_sec-data.short_start_sec
+		if length<60 or length>80:
+			return "Use a 60 to 80 second cut"
 	if data.get("mode","echo") != "echo":
 		return ArcadeChart.validate(data)
 	var last: float = -1.0
@@ -144,7 +150,7 @@ static func open(path: String) -> StageConfig:
 	stage.id = data.id
 	stage.options = data
 	stage.mode = data.get("mode","echo")
-	stage.category = 3 if stage.mode=="vault" or data.get("iconic",false) else (1 if stage.mode=="arena" else (2 if stage.mode=="brawl" else 0))
+	stage.category = 4 if stage.mode=="saber" else 3 if stage.mode=="vault" or data.get("iconic",false) else (1 if stage.mode=="arena" else (2 if stage.mode=="brawl" else 0))
 	stage.title = data.title
 	stage.mood = str(data.get("mood","Festive"))
 	stage.hint = str(data.get("hint","Repeat the rhythm"))
@@ -221,3 +227,38 @@ static func silence(seconds: float) -> AudioStreamWAV:
 
 func difficulty() -> String:
 	return options.get("difficulty","BOSS" if options.get("boss",false) else ("HARD" if mode!="echo" or bpm>=140 else "NORMAL"))
+
+func segment(short_cut: bool) -> Array[Dictionary]:
+	if not short_cut or not options.has("short_start_sec"):
+		return events
+	var sliced: Array[Dictionary] = []
+	var grid: BeatGrid = BeatGrid.new(bpm,options.get("tempo_map",[]))
+	var low: float = grid.beats(options.short_start_sec+offset_ms*.001+1.35)
+	var high: float = grid.beats(options.short_end_sec+offset_ms*.001-2.0)
+	var in_hold: bool = false
+	var phase: Dictionary = {}
+	for e: Dictionary in events:
+		if e.type=="phase_change" and e.beat<low:
+			phase = e.duplicate()
+		if e.beat<low or e.beat>high:
+			continue
+		if (e.type=="arc" and e.beat+e.duration>high) or (e.type=="arc_end" and e.beat-e.duration<low):
+			continue
+		if e.type=="hold_start":
+			in_hold = true
+		if e.type=="hold_end":
+			if not in_hold:
+				continue
+			in_hold = false
+		if e.get("gesture","")=="double":
+			var other: float = e.beat+(.5 if e.part==0 else -.5)
+			if other<low or other>high:
+				continue
+		sliced.append(e)
+	if in_hold:
+		while not sliced.is_empty() and sliced.pop_back().type!="hold_start":
+			pass
+	if mode=="brawl" and not phase.is_empty():
+		phase.beat = low-.95*bpm/60
+		sliced.push_front(phase)
+	return sliced

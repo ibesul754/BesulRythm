@@ -81,11 +81,13 @@ func run() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var index: int = int(args[0])-1 if not args.is_empty() else 0
 	var category: int = game.roster[index].category
-	key([KEY_1,KEY_2,KEY_3,KEY_4][category])
+	key([KEY_1,KEY_2,KEY_3,KEY_4,KEY_5][category])
 	for i: int in game.visible_ids.find(index):
 		key(KEY_RIGHT)
 	key(KEY_ENTER)
-	await create_timer(.75).timeout
+	var deadline: int = Time.get_ticks_msec()+6000
+	while (game.screen!=game.Screen.PLAY or game.wipe>0) and Time.get_ticks_msec()<deadline:
+		await process_frame
 	check(game.screen==game.Screen.PLAY and game.current==index,"wipe enters selected stage")
 	await create_timer(.3).timeout
 	key(KEY_ESCAPE)
@@ -93,7 +95,8 @@ func run() -> void:
 	await create_timer(.15).timeout
 	check(not clock.is_playing and clock.song_time_sec == frozen,"pause freezes audio time")
 	key(KEY_ESCAPE)
-	await create_timer(.2).timeout
+	check(game.resume_count==3 and not clock.is_playing,"count in before resuming")
+	await create_timer(game.resume_step*.003+.3).timeout
 	check(clock.song_time_sec > frozen and clock.is_playing,"resume")
 	key(KEY_R)
 	check(clock.song_time_sec < .1,"instant restart")
@@ -103,7 +106,9 @@ func run() -> void:
 	var notes: Array[Dictionary] = game.judge.notes
 	var cursor: int = 0
 	var start_ms: int = Time.get_ticks_msec()
-	var limit: int = ceili(game.stage.music.get_length()*1000)+10000
+	# Dummy audio advances by mixed samples. On a shared CI worker its real-time
+	# clock can fall behind the wall clock. Do not use wall time as chart time.
+	var limit: int = ceili(game.stage.music.get_length()*1500)+12000
 	var arena: bool = game.stage.mode=="arena"
 	var expected_events: int = clock._events.size()
 	while game.screen == game.Screen.PLAY and Time.get_ticks_msec()-start_ms < limit:
@@ -113,7 +118,14 @@ func run() -> void:
 			steer(clock.song_beat)
 		if cursor < notes.size() and now >= notes[cursor].time:
 			var kind: String = notes[cursor].event.type
-			if kind in ["left","right","chord","clash","counter","parry"]:
+			if game.stage.mode=="saber":
+				var note: Dictionary = notes[cursor].event
+				if kind=="twin":
+					key(KEY_Z)
+					key(KEY_X)
+				else:
+					key(SaberInput.KEYS[4*int(note.get("hand",0))+SaberInput.DIRECTIONS.find(note.direction)])
+			elif kind in ["left","right","chord","clash","counter","parry"]:
 				if kind not in ["right","counter"]:
 					key(KEY_Z,true,false)
 				if kind not in ["left","parry"]:
@@ -132,6 +144,9 @@ func run() -> void:
 	print("Real-time chart: ", cursor, " taps, ",game.judge.count("perfect")," perfect, ",
 		beat_count," beats, ",scheduled," scheduled, ",due," due")
 	check(game.screen == game.Screen.RESULTS,"natural completion")
+	if game.screen!=game.Screen.RESULTS:
+		quit(1)
+		return
 	check(scheduled == expected_events and scheduled == due,"event dispatch")
 	if arena:
 		print("Shields left ",game.view.arena.hp," / ",game.stage.options.shield,", grazes ",game.judge.grazes)
@@ -143,11 +158,12 @@ func run() -> void:
 				if hit.grade!="perfect":
 					print(hit)
 		check(game.judge.best == notes.size() and game.judge.rank()=="SUPERB!","input and combo")
-	var beats: int = roundi((game.stage.music.get_length()+game.stage.offset_ms*.001)*game.stage.bpm/60)
+	var grid: BeatGrid = BeatGrid.new(game.stage.bpm,game.stage.options.get("tempo_map",[]))
+	var beats: int = roundi(grid.beats(game.stage.music.get_length()+game.stage.offset_ms*.001))
 	if game.judge.duel:
 		beats = roundi(game.judge.duel.finish_beat+2)
 	check(abs(beat_count-beats)<=1,"no skipped or duplicate beats")
-	check(game.prefs.records[game.stage.id].grade==game.judge.rank(),"best grade stored")
+	check(game.prefs.records.get(game.stage.id,{}).get("grade","")==game.judge.rank(),"best grade stored")
 	game._action("cal")
 	var target: int = 1
 	while game.screen == game.Screen.CALIBRATE and Time.get_ticks_msec()-start_ms < limit+9000:

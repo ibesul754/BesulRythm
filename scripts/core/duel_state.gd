@@ -1,6 +1,7 @@
 class_name DuelState
 extends RefCounted
 
+var relaxed: bool = false
 var hp: int
 var maximum: int
 var bonus: int
@@ -44,6 +45,6 @@ func resolve(event: Dictionary,grade: String) -> void:
 			power = maxi(1,power/2)
 		hp = maxi(0 if event.get("finisher",false) else 1,hp-power)
 	won = hp==0
-	ended = won or hearts==0 or event.get("finisher",false)
+	ended = not relaxed and (won or hearts==0 or event.get("finisher",false))
 	if ended:
 		finish_beat = event.beat

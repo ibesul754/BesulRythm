@@ -83,11 +83,13 @@ func draw_buttons(skin: String="echo") -> void:
 			_icon(item.icon,fill)
 			back()
 		var offset: float = 13 if item.icon != "" else 0
-		label(item.caption,offset,-2,item.font_size,fill)
+		label(item.caption,offset,-2,item.font_size,fill,0,Color.TRANSPARENT,w-20-(h*.73 if item.icon!="" else 0))
 		back()
 
 func _icon(kind: String, c: Color) -> void:
 	match kind:
+		"star":
+			star(0,0,10,c)
 		"play":
 			poly([Vector2(-8,-15),Vector2(15,0),Vector2(-8,15)],c)
 		"pause":
@@ -125,5 +127,5 @@ func _heist_button(item: Choice,focus: bool) -> void:
 	if item.icon=="pause":
 		_icon("pause",fg)
 	else:
-		label(item.caption.to_upper(),0,-3,item.font_size,fg)
+		label(item.caption.to_upper(),0,-3,item.font_size,fg,0,Color.TRANSPARENT,w-16)
 	back()

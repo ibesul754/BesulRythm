@@ -28,7 +28,7 @@ func run() -> void:
 	earlier.stage_clear = true
 	game.prefs.record("stage_12",earlier)
 	check(game.prefs.records.stage_12.accuracy==95 and game.prefs.records.stage_12.clear,"retain better legacy scores")
-	var totals: Array[int] = [0,0,0,0]
+	var totals: Array[int] = [0,0,0,0,0]
 	var paths: PackedStringArray = ProjectSettings.get_setting("parade/stages")
 	var files: PackedStringArray = DirAccess.get_files_at("res://beatmaps")
 	var ids: Dictionary = {}
@@ -47,9 +47,9 @@ func run() -> void:
 		var script: Script = instance.get_script()
 		used[script.resource_path] = true
 		instance.free()
-		check(item.mode in ["echo","drums","arena","vault","brawl"],"active mechanics only")
+		check(item.mode in ["echo","drums","arena","vault","brawl","saber"],"active mechanics only")
 		totals[item.category] += 1
-		if item.category==3:
+		if item.category>=3:
 			print(item.title," ",item.music.get_length()," seconds")
 			check(item.music is AudioStreamMP3,"real soundtrack")
 			item.release_song()
@@ -58,7 +58,7 @@ func run() -> void:
 		for file: String in DirAccess.get_files_at(prefix):
 			if file.get_extension() in ["gd","tscn","tres"]:
 				check(used.has(prefix+file),"retired or unreachable stage asset "+file)
-	check(totals==[9,5,2,5],"category sizes")
+	check(totals==[9,5,2,5,4],"category sizes")
 	var manager: InputModeManager = InputModeManager.new()
 	check(manager.observe(1,100),"initial pad")
 	check(manager.observe(2,700),"ignore fast switching")
@@ -85,7 +85,7 @@ func run() -> void:
 	game._tune("volume",0,.38)
 	game._tune("silence",1)
 	game._tune("timing",1)
-	game._tune("speed",1)
+	game._tune("speed",4)
 	check(clock.rate==.75 and not game.ranked and absf(clock.stage_offset_sec-.15)<.0001,"practice and stage offset")
 	game._tune("speed",1)
 	check(clock.rate==.85 and clock.player.pitch_scale>.84,"second practice speed")

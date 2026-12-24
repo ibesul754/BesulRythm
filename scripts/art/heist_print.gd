@@ -21,7 +21,7 @@ static func tape(p: Paper,x: float,y: float,w: float,h: float,angle: float,bg: C
 	p.back()
 	strip(p,w+6,h+6,p.white if bg==p.ink else p.ink)
 	strip(p,w,h,bg)
-	p.label(words,0,-3,size,fg)
+	p.label(words,0,-3,size,fg,0,Color.TRANSPARENT,w-20)
 	p.back()
 
 static func spark(p: Paper,x: float,y: float,r: float,rot: float,c: Color) -> void:

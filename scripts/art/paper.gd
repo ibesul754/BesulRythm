@@ -66,18 +66,36 @@ func box(x: float, y: float, w: float, h: float, r: float, color: Color, edge: i
 	draw_style_box(style, Rect2(x-w/2,y-h/2,w,h))
 
 func label(s: String, x: float, y: float, size: int, c: Color, outline: int = 0,
-		border: Color = Color.TRANSPARENT) -> void:
+		border: Color = Color.TRANSPARENT, limit: float = 0.0) -> void:
+	if s.is_empty():
+		return
+	var text: String = Words.get_text(s)
+	var rtl: bool = Words.rtl(text)
+	var font: Font = Words.face(text,size,f)
+	if Words.arabic and (Words.titles.has(s.to_upper()) or s in ["CALL & RESPONSE","DODGE & PULSE","BEAT BRAWL!","ICONIC SOUNDTRACKS","SABER SLASH!"]):
+		font = Words.display
+	if limit<=0 and rtl:
+		limit = maxf(70,f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x*1.18)
+		if s.length()<=3:
+			limit = maxf(93,limit)
+	var dir: TextServer.Direction = TextServer.DIRECTION_RTL if rtl else TextServer.DIRECTION_AUTO
+	if limit>0:
+		var length: float = font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,TextServer.JUSTIFICATION_NONE,dir).x
+		if length>limit:
+			size = maxi(10,floori(size*limit/length))
+	if rtl:
+		outline = mini(outline,maxi(1,int(size*.14)))
 	if canvas:
-		var family: int = register_font(f)
+		var family: int = register_font(font)
 		var stroke_color: Color = ink if border.a==0 else border
 		command(9,c,[x,y,size,outline,stroke_color.to_rgba32()>>8,family])
-		strings.append(s)
+		strings.append(text)
 		return
-	var p: Vector2 = Vector2(-f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2+x,
-			y+(f.get_ascent(size)-f.get_descent(size))/2).round()
+	var p: Vector2 = Vector2(-font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,TextServer.JUSTIFICATION_NONE,dir).x/2+x,
+			y+(font.get_ascent(size)-font.get_descent(size))/2).round()
 	if outline > 0:
-		draw_string_outline(f,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,outline,ink if border.a==0 else border)
-	draw_string(f,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c)
+		draw_string_outline(font,p,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,outline,ink if border.a==0 else border,TextServer.JUSTIFICATION_NONE,dir)
+	draw_string(font,p,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c,TextServer.JUSTIFICATION_NONE,dir)
 
 func image(tex: Texture2D,x: float,y: float,w: float,h: float) -> void:
 	paint_texture_rect(tex,Rect2(x-w/2,y-h/2,w,h),false)
@@ -96,7 +114,8 @@ func pad_legend(parts: PackedStringArray, y: float, size: int = 21) -> void:
 	var widths: Array[float] = []
 	var width: float = 16.0
 	for i: int in parts.size():
-		var w: float = f.get_string_size(parts[i],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+		var local: String = Words.get_text(parts[i])
+		var w: float = Words.face(local,size,f).get_string_size(local,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 		var segment: float = maxf(29,w+15) if i%2==0 else w+25
 		widths.append(segment)
 		width += segment
@@ -104,6 +123,8 @@ func pad_legend(parts: PackedStringArray, y: float, size: int = 21) -> void:
 	var x: float = 640-width/2+8
 	for i: int in parts.size():
 		var center: float = x+widths[i]/2
+		if Words.arabic:
+			center = 1280-center
 		if i%2==0:
 			box(center,y,widths[i]-1,28,14 if parts[i].length()==1 else 7,white)
 			label(parts[i],center,y-1,size,ink)

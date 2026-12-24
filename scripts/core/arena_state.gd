@@ -13,6 +13,7 @@ var safe_until: float = -INF
 var graze_at: float = -INF
 var hurt_at: float = -INF
 var time: float = 0
+var relaxed: bool = false
 var hp: int
 var chart: StageConfig
 var score: Judgment
@@ -39,7 +40,7 @@ func request_dash(b: float,axis: Vector2) -> void:
 		dash(b,axis)
 
 func dash(b: float,axis: Vector2) -> bool:
-	if b<dash_at+chart.options.cooldown or hp<=0:
+	if b<dash_at+chart.options.cooldown or (hp<=0 and not relaxed):
 		return false
 	queued_direction = Vector2.ZERO
 	dash_at = b
@@ -90,7 +91,7 @@ static func distance(e: Dictionary,u: float,p: Vector2) -> float:
 	return INF
 
 func advance(b: float,axis: Vector2) -> void:
-	if b<=time or hp<=0:
+	if b<=time or (hp<=0 and not relaxed):
 		return
 	if axis.length_squared()>0:
 		direction = axis.normalized()
@@ -126,12 +127,12 @@ func advance(b: float,axis: Vector2) -> void:
 				continue
 			var gap: float = distance(e,u,hero)-SIZE
 			if gap<=0:
-				hp -= 1
+				hp = maxi(0,hp-1)
 				score.damage += 1
 				hurt_at = time
 				safe_until = time+chart.options.get("grace_beats",2.3)
 				effect("miss")
-				if hp<=0:
+				if (hp<=0 and not relaxed):
 					return
 			elif gap<17 and not near.has(j):
 				near[j] = true

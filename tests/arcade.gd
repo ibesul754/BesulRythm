@@ -101,7 +101,7 @@ func integration() -> void:
 	var prefs: Preferences = Preferences.new()
 	prefs.path = game.prefs.path
 	prefs.restore()
-	expect(prefs.records.size()==21,"all persistent grades")
+	expect(prefs.records.size()==25,"all persistent grades")
 	for stage: StageConfig in game.roster:
 		expect(prefs.records[stage.id].score==100000,"best "+stage.title)
 	for i: int in [6,9,10,11,13,17,18,19,20]:

@@ -21,7 +21,7 @@ function Assert-Asset([string]$Path) {
         throw "Missing or empty file $Path"
     }
 }
-foreach ($file in 'BeatParade.csproj','App.xaml','App.xaml.cs','Properties/Default.rd.xml',
+foreach ($file in 'BesulRythm.csproj','App.xaml','App.xaml.cs','Properties/Default.rd.xml',
     'Assets/Square150x150Logo.png','Assets/Square44x44Logo.png','Assets/SplashScreen.png','Assets/StoreLogo.png') {
     Assert-Asset (Join-Path $PSScriptRoot $file)
 }
@@ -31,7 +31,7 @@ $web = ($config -split '(?m)(?=^\[preset\.\d+\])' | Where-Object { $_ -match '(?
 foreach ($setting in 'platform="Web"', 'variant/thread_support=false', 'xbox_uwp/www/index.html', 'beatmaps/*.json') {
     if (!$web -or !$web.Contains($setting)) { throw "Missing Xbox Web preset setting $setting" }
 }
-foreach ($file in 'App.xaml','BeatParade.csproj','Properties/Default.rd.xml') {
+foreach ($file in 'App.xaml','BesulRythm.csproj','Properties/Default.rd.xml') {
     [xml]$doc = Get-Content -LiteralPath (Join-Path $PSScriptRoot $file) -Raw
     if (!$doc.DocumentElement) { throw "Invalid XML in $file" }
 }
@@ -58,14 +58,14 @@ $packages = Join-Path $work 'packages'
 $layout = Join-Path $work 'layout'
 $out = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Path $packages,$out -Force | Out-Null
-Invoke-Checked $msbuild @((Join-Path $PSScriptRoot 'BeatParade.csproj'),'/restore','/t:Rebuild',
+Invoke-Checked $msbuild @((Join-Path $PSScriptRoot 'BesulRythm.csproj'),'/restore','/t:Rebuild',
     '/p:Configuration=Release','/p:Platform=x64','/p:GenerateAppxPackageOnBuild=true',
     '/p:AppxPackageSigningEnabled=false','/p:AppxBundle=Never','/p:UapAppxPackageBuildMode=SideloadOnly',
     "/p:AppxPackageDir=$packages/",'/p:AppxSymbolPackageEnabled=false')
 $apps = @(Get-ChildItem $packages -Recurse -File -Include '*.appx','*.msix' | Where-Object { $_.FullName -notmatch '\\Dependencies\\' })
 if ($apps.Count -ne 1) { throw "Expected one unsigned AppX or MSIX in $packages, found $($apps.Count)." }
 Invoke-Checked $pack @('unpack','/p',$apps[0].FullName,'/d',$layout,'/o')
-foreach ($file in 'AppxManifest.xml','BeatParade.exe','resources.pri','www/index.html','www/index.wasm','www/index.js','www/index.pck') {
+foreach ($file in 'AppxManifest.xml','BesulRythm.exe','resources.pri','www/index.html','www/index.wasm','www/index.js','www/index.pck') {
     Assert-Asset (Join-Path $layout $file)
 }
 [xml]$resolved = Get-Content (Join-Path $layout 'AppxManifest.xml') -Raw
@@ -78,9 +78,9 @@ New-Item -ItemType Directory $payload | Out-Null
 Get-ChildItem -LiteralPath $layout -Force | Where-Object {
     $_.Name -notin '[Content_Types].xml','AppxSignature.p7x','AppxBlockMap.xml','AppxMetadata'
 } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $payload -Recurse }
-$app = Join-Path $work 'BeatParade.appx'
+$app = Join-Path $work 'BesulRythm.appx'
 Invoke-Checked $pack @('pack','/l','/d',$payload,'/p',$app,'/h','SHA256','/o')
-$label = 'Beat Parade Xbox Dev Mode'
+$label = 'BesulRythm Xbox Dev Mode'
 if ($Thumbprint) {
     $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$Thumbprint"
 } else {
@@ -98,7 +98,7 @@ if (!$cert.HasPrivateKey -or $cert.Subject -ne $publisher -or $cert.NotAfter -le
     throw 'Choose an unexpired signing certificate with a matching subject and private key.'
 }
 Invoke-Checked $sign @('sign','/fd','SHA256','/s','My','/sha1',$cert.Thumbprint,'/v',$app)
-Export-Certificate -Cert $cert -FilePath (Join-Path $out 'BeatParade.cer') -Force | Out-Null
+Export-Certificate -Cert $cert -FilePath (Join-Path $out 'BesulRythm.cer') -Force | Out-Null
 Copy-Item $app $out -Force
 $deps = Join-Path $apps[0].DirectoryName 'Dependencies'
 if (Test-Path $deps) {

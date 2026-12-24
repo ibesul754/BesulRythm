@@ -15,12 +15,12 @@ func _initialize() -> void:
 func run() -> void:
 	var roster: Array[StageConfig] = []
 	var paths: PackedStringArray = ProjectSettings.get_setting("parade/stages")
-	expect(paths.size()==21,"complete roster")
+	expect(paths.size()==25,"complete roster")
 	for i: int in paths.size():
 		var raw: Dictionary = StageConfig.read_map(paths[i])
 		expect(StageConfig.validate(raw)=="","valid "+paths[i])
 		expect(raw.id==({9:"duel_iron",10:"duel_brass"}.get(i,"stage_%02d"%(i+1))),"unique stage id")
-		expect(raw.bpm==[120,88,112,128,142,150,156,138,162,140,158,91.998496,134,154,142,156,168,115,112,112,100.1647][i],"intended tempo")
+		expect(raw.bpm==[120,88,112,128,142,150,156,138,162,140,158,91.998496,134,154,142,156,168,115,112,112,100.1647,128,130,97,122][i],"intended tempo")
 		for key: String in ["scene_path","theme_path","audio_path","menu_path"]:
 			var file: String = raw.get(key,"res://assets/audio/music/menu.wav") if key=="menu_path" else raw[key]
 			expect(ResourceLoader.exists(file),file)
@@ -30,7 +30,7 @@ func run() -> void:
 			expect(load(file) is AudioStreamWAV,file)
 		var stage: StageConfig = StageConfig.open(paths[i])
 		roster.append(stage)
-		expect((stage.music is AudioStreamMP3 if stage.category==3 else stage.music is AudioStreamWAV) and stage.music.get_length()>40,"full song")
+		expect((stage.music is AudioStreamMP3 if stage.category>=3 else stage.music is AudioStreamWAV) and stage.music.get_length()>40,"full song")
 		expect(stage.theme.resource_path==raw.theme_path and stage.scene.resource_path==raw.scene_path,"no fallback")
 		expect(stage.music.resource_path==raw.audio_path,"correct song")
 		for actor: CharacterConfig in stage.characters:
@@ -43,14 +43,20 @@ func run() -> void:
 			copy.hit = GradientTexture1D.new()
 			expect(copy.pose("hit")!=null and copy.pose("idle")==null,"pose override")
 		var judge: Judgment = Judgment.new()
-		judge.setup(stage.events,stage.bpm,stage.windows)
+		judge.setup(stage.events,stage.bpm,stage.windows,stage.options.get("tempo_map",[]))
 		var previous: float = -1
 		for note: Dictionary in judge.notes:
 			expect(previous<note.time and note.time+.135<stage.music.get_length(),"note order and tail")
 			previous = note.time
 			var result: Dictionary
 			var e: Dictionary = note.event
-			if stage.mode=="echo":
+			if stage.mode=="saber":
+				if e.type=="twin":
+					expect(judge.strike(note.time,0,Vector2.ZERO,false,"",false,e.left).is_empty(),"twin armed")
+					result = judge.strike(note.time,1,Vector2.ZERO,false,"",false,e.right)
+				else:
+					result = judge.strike(note.time,e.get("hand",0),Vector2.ZERO,false,"",false,e.direction)
+			elif stage.mode=="echo":
 				result = judge.release(note.time) if e.type=="hold_end" else judge.tap(note.time)
 			else:
 				var target: Vector2 = Vector2.ZERO

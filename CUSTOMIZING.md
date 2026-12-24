@@ -1,4 +1,4 @@
-# BEAT PARADE! · Update 4
+# BesulRythm · Update 5
 
 Open `project.godot` in Godot 4.7.2 and let the assets import. F5 runs the arcade.
 
@@ -47,7 +47,16 @@ Poster order comes from `parade/stages` in `project.godot`. Slot NN uses `beatma
 | 20 | Memories of You | 112 | `p3_memories_of_you.mp3` | memory.tres | Skiff.tres, Moon.tres |
 | 21 | Super Mario Theme | 100.1647 | `super_mario_theme.mp3` | toy.tres | Pogo.tres, Bud.tres |
 
-Each chart supplies its own `title`, `mood`, `hint`, `scene_path`, `theme_path`, `characters`, `audio_path`, `sfx` and events. Keep each `id` unique. Change it when replacing a chart if you want a fresh record. The lobby uses `resources/themes/parade.tres` and the first chart's `menu_path` and `menu_bpm`. The supplied loop is `assets/audio/music/menu.wav`.
+### SABER SLASH!
+
+| Slot | Track | BPM | Music file | Theme | Scene style |
+| --- | --- | --- | --- | --- | --- |
+| 22 | Trigger Happy Havoc | 128 | `dr1_trigger_happy_havoc.mp3` | verdict.tres | verdict |
+| 23 | OSHIOKI Fly Helicopter | 128 → 130 | `dr2_oshioki_fly_helicopter.mp3` | rotor.tres | rotor |
+| 24 | Stranger Than Heaven | 97 | `stranger_than_heaven.mp3` | street.tres | street |
+| 25 | The Whims of Fate | 122 | `p5_whims_of_fate.mp3` | velvet.tres | velvet |
+
+These four charts use `LeftBlade.tres` and `RightBlade.tres`. Use the first portrait to replace the poster illustration. Each chart supplies its own `title`, `mood`, `hint`, `scene_path`, `theme_path`, `characters`, `audio_path`, `sfx` and events. Keep each `id` unique. Change it when replacing a chart if you want a fresh record. The lobby uses `resources/themes/parade.tres` and the first chart's `menu_path` and `menu_bpm`. The supplied loop is `assets/audio/music/menu.wav`.
 
 ## Character PNGs
 
@@ -67,8 +76,8 @@ Stage 1 uses the Mortar and Mallet slots. In the other themes, add texture keys 
 1. Copy an Ogg Vorbis file into `assets/audio/music/`. Set `audio_path` to a path such as `res://assets/audio/music/chase.ogg`. Use a constant BPM, specify `beats_per_bar` and leave room for the final reaction before audio ends.
 2. Set `offset_ms` independently from user calibration. A positive value advances the chart. For beat zero 250 ms into the file use −250. The Conductor uses the playback position plus time since the last mix, minus output latency, plus both offsets. `lookahead_ms` schedules cues while `prompt_lead_beats` controls the visual handoff.
 3. Swap paths under `sfx`. For 07–21, named effects live under `assets/audio/sfx/` with a `.wav` extension. For 01–06, each themed prefix combines with `cue.wav`, `perfect.wav`, `good.wav`, `early.wav`, `late.wav`, `miss.wav` and, for Stages 2–6, `charge.wav` and `release.wav`. For example, the robot windup is `assets/audio/sfx/robo_charge.wav`. All share `assets/audio/sfx/metronome.wav` and `assets/audio/sfx/cheer.wav` unless overridden. Use short PCM16 WAVs with no leading silence. Disable compression and looping in Import, then reimport for precise cue padding.
-4. To regenerate **all bundled WAVs**, run `python3 tools/generate_placeholder_audio.py` from the root. This overwrites the bundled paths. Back up custom audio first. Python is unnecessary for playback.
-5. For exported builds include all resources and add `beatmaps/*.json` to Godot's non-resource export filter.
+4. To regenerate the older procedural WAVs, run `python3 tools/generate_placeholder_audio.py` from the root. This overwrites the bundled paths. Back up custom audio first. Python is unnecessary for playback.
+5. For exported builds include all resources and add `beatmaps/*.json,locales/*.json` to Godot's non-resource export filter.
 
 ## Chart events
 
@@ -101,7 +110,7 @@ Time is measured in beats from zero. List events in beat order. Each plain call 
 
 ## Arcade charts
 
-Set `mode` to `echo` or `drums` for the first mode, `arena` for the second, `brawl` for duels, or `vault` for a soundtrack lane. Set `iconic` to true for a duel in the soundtrack category. The `style` selects artwork within a shared scene. Keep `difficulty` as NORMAL, HARD or BOSS. A Normal-Hard mood can match either difficulty filter.
+Set `mode` to `echo` or `drums` for the first mode, `arena` for the second, `brawl` for duels, `vault` for a soundtrack lane or `saber` for directional slicing. Set `iconic` to true for a duel in the soundtrack category. The `style` selects artwork within a shared scene. Keep `difficulty` as NORMAL, HARD or BOSS. A Normal-Hard mood can match either difficulty filter.
 
 The first CharacterConfig supplies the lead motif. The second supplies the partner, adversary or controllable character. In the newer stages use centered PNGs. The `portrait` property independently replaces the sleeve illustration.
 
@@ -178,23 +187,53 @@ A parry deals 1 damage, a counter 3 and a clash 9. An incomplete chord or miss l
 
 ### Soundtrack files and timing
 
-The five exact MP3 names appear in the table above. Memories of You is the supplied instrumental AAC converted to stereo 192 kbps MP3. When replacing it, measure the new gapless decode. The toy stage uses `call` events on the first four beats of each eight-beat phrase. For a two-note answer, include both call attacks. The other lane maps use `tap`, `double`, `hold` and `chord` as in Stage 12. Set `sfx_db` to a nonpositive trim. The custom foley banks live under `assets/audio/sfx/` with prefixes `heist_`, `snap_`, `rim_`, `petal_` and `block_`.
+The nine source MP3 filenames are in the soundtrack and slicing tables above. Memories of You is the supplied instrumental AAC converted to stereo 192 kbps MP3. When replacing it, measure the new gapless decode. The toy stage uses `call` events on the first four beats of each eight-beat phrase. For a two-note answer, include both call attacks. The other lane maps use `tap`, `double`, `hold` and `chord` as in Stage 12. Set `sfx_db` to a nonpositive trim. The custom foley banks live under `assets/audio/sfx/` with prefixes `heist_`, `snap_`, `rim_`, `petal_` and `block_`.
 
 See [the section and level audit](docs/SOUNDTRACKS.md) and [Price timing notes](docs/TRACK.md). Run `python3 tools/audit_soundtracks.py` with FFmpeg, NumPy and SciPy to repeat the measurements. The reported first attack and the beat-zero alignment may differ when a song opens with a pickup. Use negative `offset_ms` for a downbeat after the start of the file. Keep Xbox music as MP3 or PCM16 WAV with import compression disabled so the Web Audio clock handles it.
 
+### Authoring directional slices
+
+Copy `beatmaps/stage_22.json` and register the path in the stage list. Keep `mode` as `saber`. Use one of the four styles in the table and a matching scene. Set `approach` in beats, then list chapter markers in `phases` with increasing `beat`, a `name` and `energy` from 0 to 1. The event clock uses absolute source beats.
+
+```json
+[
+  {"beat": 4, "type": "slice", "hand": 0, "lane": 1, "direction": "up"},
+  {"beat": 6, "type": "arc", "hand": 1, "lane": 3, "direction": "right", "duration": 1.5, "end_direction": "down"},
+  {"beat": 9, "type": "wall", "direction": "left"},
+  {"beat": 12, "type": "twin", "left": "down", "right": "up", "big": true}
+]
+```
+
+- Lanes 0 and 1 belong to hand 0, lanes 2 and 3 to hand 1. Directions are `up`, `down`, `left` or `right`. Each arc scores both its start and its endpoint. Keep subsequent notes clear of the arc.
+- A wall arrow names the safe direction. A twin allows 40 real milliseconds between hands. Trigger pairs bypass direction only on twins. The speed multiplier never tightens real-time judgment windows.
+- Use WASD and arrows, or Q/E and Z/X as quick left/right strikes. Flick each stick from neutral or use D-pad and Y/A/X/B in up/down/left/right order. Use LB/RB to dodge. On touch, begin on the corresponding screen half and swipe toward the arrow. Swipe both sides for twins.
+- Adjust `sfx_db` and the `sfx` paths for the short mono foley in `assets/audio/sfx/{slice,split,wind,tick}.wav`. A tempo change uses `tempo_map` with ascending `{"beat":0,"second":0.132}` anchors. The first second should match negative offset in seconds. Section 23 uses dedicated transition anchors. Track 24 places its opening hits on individual transients before the band enters.
+
+### Full, short and previews
+
+Use `short_start_sec`, `short_end_sec` and `preview_sec` as source-file seconds, independent of speed. For example, Stage 22 starts at 7.719 and ends at 82.719. Keep the edit 60–80 seconds and within the recording. The conductor seeks into the same source, preserves beat numbers, reserves 1.35 seconds for approach, filters out partial pairs and sustains, and fades over the last two seconds. Verify the cut still contains the finisher on duels. All nine soundtrack files have edits, including the 78.68 s helicopter track. A preview starts after a short focus delay and fades out in about seven seconds.
+
+### Typography and language
+
+Switch in Settings. The English source strings map to uppercase keys in `locales/ar.json`. Add each new title, phase, button and callout there. Keep Arabic in logical reading order. Godot TextServer and WebView2 shape it at render time. Keep button codes such as LT intact.
+
+Use `assets/fonts/arabic_display.ttf` (Changa ExtraBold) for the logo, headers, stage titles and large callouts. Use `assets/fonts/arabic_ui.ttf` (Cairo Bold) for smaller labels. If one is missing, the other fills both roles. Without either, the game requests a bold Arabic-capable system sans font, preferring Noto Kufi Arabic and Noto Sans Arabic. Include both files for predictable offline results.
+
 ## Progress and verification
 
-Pause for the per-stage timing trim (−150 to +150 ms), volume, mute, hit timing readout or speed. The slower rates also lower pitch. Changing to 0.75× or 0.85× makes the whole run unranked, even after switching back. Restart at 1× for a ranked attempt. Settings includes an input prompt lock. AUTO ignores small stick motion and debounces device changes for 1.15 seconds. In the hub use X or F to cycle filters and Y or R for a surprise within your filtered category.
+Pause for the per-stage timing trim (−150 to +150 ms), volume, mute, hit timing readout or speed. Select 0.75×, 0.85×, 1×, 1.15×, 1.25× or 1.5×. The optional Music bus pitch shift scales by the reciprocal speed. It defaults on for desktop and off for Web and mobile. Toggle Beat Tick in Settings or Pause. Resume counts three beats before audio restarts. A clear at 1.15× or above throughout earns TURBO. Changing to 0.75× or 0.85× makes the whole run unranked, even after switching back. Restart at 1× for a ranked attempt. Settings includes an input prompt lock. AUTO ignores small stick motion and debounces device changes for 1.15 seconds. In the hub use X or F to cycle filters and Y or R for a surprise within your filtered category.
+
+On the card bar use C/LT to switch edits, V/Menu for speed, S/RT to star and N/View for unranked No Fail. Favorites are filtered within each category. Short scores use the chart ID plus `:short`. The original ID holds the full record.
 
 `user://settings.cfg` keeps shared sound options, stage trims, input preferences, filter and best results by chart ID. Slots 10 and 11 have new IDs. Old results from those slots are removed on migration. Other records are retained.
 
 ```sh
 godot --headless --import
 godot --headless --quit
-for test in run controls anthology arcade heist xbox update4; do
+for test in run controls anthology arcade heist xbox update4 update5; do
   godot --headless --script tests/$test.gd || exit 1
 done
 godot --headless --max-fps 100 --script tests/playthrough.gd -- 10
 ```
 
-The last test plays the selected chart in real time. Change 10 to a slot from 1 through 21.
+The last test plays the selected chart in real time. Change 10 to a slot from 1 through 25.

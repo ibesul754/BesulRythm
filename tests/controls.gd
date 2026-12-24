@@ -44,7 +44,9 @@ func run() -> void:
 	click(Vector2(640,637))
 	expect(game.screen==game.Screen.SELECT,"mouse to collection")
 	click(Vector2(876,271))
-	await create_timer(.75).timeout
+	var deadline: int = Time.get_ticks_msec()+5000
+	while (game.wipe>0 or game.screen!=game.Screen.PLAY) and Time.get_ticks_msec()<deadline:
+		await process_frame
 	expect(game.current==3 and game.screen==game.Screen.PLAY,"fourth poster")
 	clock.pause(true)
 	seek(18)

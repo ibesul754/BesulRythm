@@ -104,7 +104,7 @@ for name, notes in effects.items():
         mix(effect, at, .42, instrument, volume, midi)
     write('sfx/'+name, effect)
 
-# Beat Parade arrangements. Render each voice once per pitch, then sequence
+# BesulRythm arrangements. Render each voice once per pitch, then sequence
 # on an absolute sample grid so fractional beat lengths never accumulate drift.
 cache = {}
 

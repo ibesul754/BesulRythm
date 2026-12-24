@@ -59,16 +59,14 @@ func _parade() -> void:
 	if t.logo:
 		image(t.logo,0,0,706,307)
 	else:
-		for i: int in 2:
-			var word: String = "BEAT" if i==0 else "PARADE!"
-			move(0,i*122-70)
-			var fs: int = 164 if i==0 else 153
-			label(word,0,10,fs,ink,39,white)
-			label(word,0,-6,fs,ink,38,white)
-			label(word,0,10,fs,ink,24)
-			label(word,0,0,fs,t.wood_shadow,20)
-			label(word,0,-7,fs,t.primary if i==0 else t.accent,10)
-			back()
+		move(0,31,-.017,1,.98)
+		box(0,9,814,180,88,ink,8)
+		box(0,-5,814,180,88,t.accent,9)
+		for d: int in [-1,1]:
+			star(d*361,-8,22+pulse*6,white,.16)
+		for pass_no: int in 4:
+			label("BesulRythm",0,[-2,-7,7,-5][pass_no],137,[ink,ink,ink,t.primary][pass_no],[30,27,17,10][pass_no],white if pass_no<2 else ink,666)
+		back()
 	back()
 	paint_rect(Rect2(-330,495,1940,440),t.secondary)
 	paint_rect(Rect2(-330,495,1940,7),ink)
@@ -109,6 +107,13 @@ func _hub() -> void:
 			for j: int in 24:
 				var x: float = j*111-790+fposmod(beat*34,111)
 				cut([x,800,x+572,-90,x+619,-90,x+11,800],t.sky_detail)
+		elif tab==4:
+			for n: int in range(-10,11):
+				paint_line(Vector2(640,292),Vector2(640+217*n,920),t.leaf,6)
+				paint_line(Vector2(640,292),Vector2(640+277*n,-260),t.leaf,5)
+			for n: int in 10:
+				var y: float = pow((n+fposmod(beat,1))/10.0,3)*610
+				paint_line(Vector2(-100,292+y),Vector2(1420,292+y),Color(white,.15),3)
 		else:
 			for j: int in 2:
 				var center: Vector2 = Vector2(j*1280,398)
@@ -116,20 +121,20 @@ func _hub() -> void:
 					arc(center.x,center.y,87+39*n,0,TAU,Color(white,.12),2)
 				oval(center.x,center.y,114+pulse*8,114+pulse*8,t.primary)
 			paint_rect(Rect2(-90,153,1480,6),white)
-	for j: int in 4:
+	for j: int in 5:
 		var btn: PaperMenu.Choice = choices[ids.size()+j]
 		var active: bool = j==tab
 		var fill: Color = t.primary if active else white
 		var fg: Color = white if active else ink
 		move(btn.center.x,btn.center.y-2*pulse*int(active),0,btn.zoom,btn.zoom)
 		if tab==0:
-			box(0,5,256,56,26,ink)
-			box(0,0,256,56,26,fill,5)
+			box(0,5,207,53,26,ink)
+			box(0,0,207,53,26,fill,5)
 		else:
-			ribbon(0,0,247,55,fill)
+			ribbon(0,0,196,51,fill)
 			if active:
-				ribbon(0,34,210,5,t.accent)
-		label(["CALL & RESPONSE","DODGE & PULSE","BEAT BRAWL!","ICONIC SOUNDTRACKS"][j],0,-2,20 if tab==0 else 23,fg)
+				ribbon(0,32,163,5,t.accent)
+		label(["CALL & RESPONSE","DODGE & PULSE","BEAT BRAWL!","ICONIC SOUNDTRACKS","SABER SLASH!"][j],0,-2,17 if tab==0 else 21,fg,0,Color.TRANSPARENT,182)
 		back()
 	if ids.is_empty():
 		box(640,388,694,169,21,white,7)
@@ -138,19 +143,22 @@ func _hub() -> void:
 	for i: int in ids.size():
 		var choice: PaperMenu.Choice = choices[i]
 		var item: StageConfig = roster[ids[i]]
-		var k: float = choice.zoom
+		var k: float = choice.zoom*(.91 if tab==0 else .96)
 		var enter: float = pow(1-intro,3)*(40+i*9)
 		move(choice.center.x,choice.center.y+enter,0,k,k)
 		if tab==0:
 			_sleeve(i,item)
 		else:
 			_poster(i,item)
+		if item.id in prefs.favorites:
+			star(77 if tab==0 else 0,-28 if tab==0 else -165,16,Color("ffc528"),.15)
 		back()
 	if focus>=0 and focus<ids.size():
 		var entry: StageConfig = roster[ids[focus]]
-		var rec: Dictionary = prefs.records.get(entry.id,{})
+		var rec: Dictionary = prefs.records.get(prefs.key(entry),{})
 		if rec.has("combo"):
-			label("BEST CHAIN   %d      /      %s"%[rec.combo,"CLEARED" if rec.get("clear",false) else "IN PROGRESS"],640,643,21,white,5)
+			label(Words.get_text("BEST CHAIN")+"   "+str(rec.combo),1137,610,17,white,4,Color.TRANSPARENT,181)
+			label(Words.get_text("CLEARED" if rec.get("clear",false) else "IN PROGRESS")+"   "+str(rec.get("score",0)),1137,636,17,white,4,Color.TRANSPARENT,181)
 	if gamepad:
 		pad_legend(["LB / RB","Modes","X","Filter","Y","Surprise","A","Play","B","Title"],685)
 	else:
@@ -158,8 +166,10 @@ func _hub() -> void:
 	palette(original)
 
 func _record(item: StageConfig) -> String:
-	var best: Dictionary = prefs.records.get(item.id,{})
-	return "%s   %.1f%%"%[best.grade,best.accuracy] if not best.is_empty() else "NEW"
+	var best: Dictionary = prefs.records.get(prefs.key(item),{})
+	if best.is_empty():
+		return "NEW"
+	return ("TURBO  " if best.get("turbo",0)>1.0 else "")+Words.get_text(best.grade)+"  %.1f%%"%best.accuracy
 
 func _sleeve(i: int,item: StageConfig) -> void:
 	var theme: ThemeConfig = item.theme
@@ -182,9 +192,9 @@ func _sleeve(i: int,item: StageConfig) -> void:
 	box(-78,-74,44,34,14,white,4)
 	label("%02d"%(ids[i]+1),-78,-76,20,ink)
 	var size: int = 23 if item.title.length()<=16 else 20
-	label(item.title,0,36,size,ink,7,white)
+	label(item.title,0,36,size,ink,7,white,202)
 	box(0,76,200,37,16,white,3)
-	label(_record(item),0,74,18,t.leaf)
+	label(_record(item),0,74,18,t.leaf,0,Color.TRANSPARENT,177)
 	label("BPM",79,-55,13,white,4)
 	label(str(int(item.bpm)),79,-76,18,white,5)
 
@@ -192,7 +202,7 @@ func _poster(i: int,item: StageConfig) -> void:
 	var original: ThemeConfig = t
 	palette(item.theme)
 	var id: int = ids[i]+1
-	var w: float = 442 if tab==2 else 212
+	var w: float = 442 if tab==2 else (260 if tab==4 else 212)
 	var focus_color: Color = t.accent if focus==i else white
 	paint_rect(Rect2(-w*.5+7,-188,w,394),ink)
 	paint_rect(Rect2(-w*.5-4,-201,w+8,398),focus_color)
@@ -212,6 +222,8 @@ func _poster(i: int,item: StageConfig) -> void:
 		move(0,9,.05*sway,.94,.94)
 		helmet(item.options.style,pulse)
 		back()
+	elif tab==4:
+		SaberArt.cover(self,item.options.style,beat,pulse)
 	elif id==12:
 		HeistPrint.spark(self,0,0,93,-.25,white)
 		HeistPrint.mask(self,0,0,.87+.03*pulse,ink,white)
@@ -236,12 +248,12 @@ func _poster(i: int,item: StageConfig) -> void:
 			box(side*23,-19,13,29,7,ink)
 	back()
 	label("%02d"%id,-w*.5+35,-163,31,white,7)
-	label(str(roundi(item.bpm))+" BPM",w*.5-53,-161,19,white,6)
+	label("128—130 BPM" if id==23 else str(roundi(item.bpm))+" BPM",w*.5-63,-161,19,white,6,Color.TRANSPARENT,104)
 	var name_text: String = "PRICE" if id==12 else item.title.to_upper()
-	label(name_text,0,81,43 if tab==2 else (22 if name_text.length()>13 else 27),white)
+	label(name_text,0,81,43 if tab==2 else (22 if name_text.length()>13 else 27),white,0,Color.TRANSPARENT,w-19)
 	label(item.difficulty(),0,119,20,t.accent)
 	ribbon(0,156,w-40,35,focus_color)
-	label(_record(item).to_upper(),0,154,19,ink)
+	label(_record(item).to_upper(),0,154,19,ink,0,Color.TRANSPARENT,w-56)
 	palette(original)
 
 func _geometry(id: int) -> void:

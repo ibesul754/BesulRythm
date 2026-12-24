@@ -6,8 +6,20 @@ enum Screen { TITLE, SELECT, PLAY, PAUSE, RESULTS, CALIBRATE, SAVED, SETTINGS }
 @onready var lobby: StageSelect = $Lobby
 var pad: ParadePad = ParadePad.new()
 var bridge: XboxBridge = XboxBridge.new()
-const SPEEDS: Array[float] = [.75,.85,1.0]
-const FILTERS: Array[String] = ["ALL","NORMAL","HARD","BOSS"]
+const SPEEDS: Array[float] = [.75,.85,1.0,1.15,1.25,1.5]
+const FILTERS: Array[String] = ["ALL","NORMAL","HARD","BOSS","FAVORITES"]
+var saber: SaberInput = SaberInput.new(_slice)
+var resumed_at: int = 0
+var resume_step: float = 0
+var resume_count: int = 0
+var clip: bool = false
+var mark_rate: float = 1
+var preview_index: int = -1
+var preview_wait: float = 0
+var preview_item: StageConfig
+var focused: int = 0
+var hints: int = 0
+var chosen_rate: int = 2
 var input_mode: InputModeManager = InputModeManager.new()
 var speed_index: int = 2
 var ranked: bool = true
@@ -68,9 +80,12 @@ func _ready() -> void:
 	if not home:
 		home = ThemeConfig.new()
 	prefs.restore()
+	Words.init_fonts()
+	Words.arabic = prefs.language=="ar"
 	input_mode.lock = prefs.input_lock
 	input_mode.active = input_mode.lock if input_mode.lock else (1 if using_pad else 2)
 	_set_pad(input_mode.active==1)
+	Words.touch = input_mode.active==3 or (input_mode.lock==0 and OS.has_feature("mobile"))
 	get_viewport().size_changed.connect(_enable_tv)
 	_enable_tv()
 	lobby.palette(home)
@@ -88,6 +103,9 @@ func _volume() -> void:
 	Conductor.refresh_volume()
 
 func _menu_music() -> void:
+	resume_count = 0
+	Conductor.beat_tick = false
+	Conductor.pitch_fix = false
 	_volume()
 	Conductor.global_offset_sec = prefs.global_offset_ms*.001
 	Conductor.start(roster[0].menu,roster[0].menu_bpm,4,true)
@@ -105,30 +123,41 @@ func _reset_art() -> void:
 	next_hit = INF
 
 func _title() -> void:
+	_clear_preview()
 	screen = Screen.TITLE
 	palette(home)
 	_menu_music()
 	_layout()
 
 func _select() -> void:
+	_clear_preview()
 	if screen not in [Screen.TITLE,Screen.SELECT]:
 		_menu_music()
 	screen = Screen.SELECT
 	palette(home)
 	_layout()
 	selected = maxi(0,visible_ids.find(current))
+	focused = selected
+	_bar()
 	keyboard = true
 
 func _launch(index: int) -> void:
 	current = index
-	speed_index = 2
+	speed_index = chosen_rate
 	stage = roster[index]
+	_clear_preview()
 	_sound(stage,"perfect")
 	wipe = .001
 
 func _play() -> void:
 	screen = Screen.PLAY
-	ranked = speed_index==2
+	resume_count = 0
+	saber.reset()
+	clip = prefs.short_cut and stage.options.has("short_start_sec")
+	ranked = speed_index>=2 and not prefs.relaxed
+	mark_rate = SPEEDS[speed_index]
+	Conductor.beat_tick = prefs.tick
+	Conductor.pitch_fix = prefs.preserve_pitch
 	timing_error = INF
 	slide_control = ""
 	for item: StageConfig in roster:
@@ -143,16 +172,28 @@ func _play() -> void:
 	view.gamepad = using_pad
 	Conductor.lookahead_sec = stage.lookahead_ms*.001
 	judge = Judgment.new()
-	judge.setup(stage.events,stage.bpm,stage.windows)
+	var active_events: Array[Dictionary] = stage.segment(clip)
+	judge.setup(active_events,stage.bpm,stage.windows,stage.options.get("tempo_map",[]),true)
+	judge.rate = mark_rate
 	judge.sync_ms = stage.options.get("sync_ms",40.0)
 	latch_at = INF
 	last_zap = -INF
 	move_touch = -1
 	touch_axis = Vector2.ZERO
 	view.bind(judge)
+	if judge.duel:
+		judge.duel.relaxed = prefs.relaxed
+		if clip:
+			var total: int = 0
+			for entry: Dictionary in judge.notes:
+				total += 9 if entry.event.type=="clash" else (1 if entry.event.type=="parry" else (2 if entry.event.type.begins_with("hold") else 3))
+			judge.duel.maximum = total
+			judge.duel.hp = total
+	if view.arena:
+		view.arena.relaxed = prefs.relaxed
 	_volume()
 	Conductor.global_offset_sec = prefs.global_offset_ms*.001
-	var schedule: Array[Dictionary] = stage.events
+	var schedule: Array[Dictionary] = active_events
 	if stage.mode=="arena":
 		schedule = stage.events.duplicate()
 		var warnings: Dictionary = {}
@@ -163,7 +204,9 @@ func _play() -> void:
 					warnings[when] = true
 					schedule.append({"type":"charge","beat":when})
 		schedule.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.beat<b.beat)
-	Conductor.start(stage.music,stage.bpm,stage.beats_per_bar,false,schedule,_offset(),SPEEDS[speed_index])
+	Conductor.start(stage.music,stage.bpm,stage.beats_per_bar,false,schedule,_offset(),SPEEDS[speed_index],
+			stage.options.short_start_sec if clip else 0.0, stage.options.short_end_sec if clip else 0.0,
+			stage.options.get("tempo_map",[]))
 	_reset_art()
 	_layout()
 
@@ -171,7 +214,15 @@ func _pause(paused: bool) -> void:
 	if slide_control!="":
 		prefs.save()
 	screen = Screen.PAUSE if paused else Screen.PLAY
-	Conductor.pause(paused)
+	resume_count = 0
+	saber.reset()
+	if paused:
+		Conductor.pause(true)
+	else:
+		resumed_at = Time.get_ticks_msec()
+		resume_step = (Conductor.beats_to_seconds(Conductor.song_beat+1)-Conductor.song_time_sec)*1000/Conductor.rate
+		resume_count = 3
+		Conductor.sound(Conductor.tick_sound,1,-INF,-7)
 	if paused:
 		if stage.mode=="arena":
 			view.arena.queued_direction = Vector2.ZERO
@@ -188,7 +239,7 @@ func _results() -> void:
 		judge.arena_cleared = judge.arena_total
 	judge.stage_clear = judge.duel.won if judge.duel else (view.arena.hp>0 if view.arena else judge.accuracy()>=70)
 	if ranked:
-		prefs.record(stage.id,judge)
+		prefs.record(prefs.key(stage),judge,mark_rate)
 	palette(stage.theme)
 	screen = Screen.RESULTS
 	_menu_music()
@@ -260,7 +311,7 @@ func _expire(now: float) -> void:
 		holder = -1
 
 func _sound(item: StageConfig, effect: String, pitch: float=1.0) -> void:
-	if item.category==3:
+	if item.category>=3:
 		if not prefs.heist_muted or item.id!="stage_12":
 			Conductor.sound(item.sounds[effect],1.0,-INF,item.options.get("sfx_db",-7.0))
 	else:
@@ -273,9 +324,19 @@ func _react(entry: Dictionary) -> void:
 	feedback = entry.grade
 	timing_error = entry.get("delta_ms",INF)
 	feedback_time = Conductor.song_time_sec
-	loud = feedback == "perfect" and (entry.event.get("big",false) or judge.combo % maxi(1,t.accent_every) == 0)
+	loud = feedback == "perfect" and (entry.get("event",{}).get("big",false) or judge.combo % maxi(1,t.accent_every) == 0)
 	var effect: String = feedback
 	var kind: String = entry.get("event",{}).get("type","")
+	if stage.mode=="saber":
+		if feedback in ["miss","half"]:
+			effect = "miss"
+		elif kind=="twin":
+			effect = "chord"
+		else:
+			effect = "wall" if kind=="wall" else ("arc" if kind=="arc" else "perfect")
+		_sound(stage,effect)
+		view.call("burst",entry)
+		return
 	if stage.mode=="brawl":
 		effect = "miss" if feedback in ["half","miss"] else ("counter" if kind=="hit" else kind)
 		if feedback not in ["half","miss"] and kind in ["hold_start","hold_end"]:
@@ -351,7 +412,7 @@ func _layout() -> void:
 			lobby.tab = tab
 			for i: int in roster.size():
 				var item: StageConfig = roster[i]
-				if item.category==tab and (prefs.filter==0 or item.difficulty()==FILTERS[prefs.filter] or (prefs.filter==1 and item.mood=="Normal-Hard")):
+				if item.category==tab and ((prefs.filter==4 and item.id in prefs.favorites) or prefs.filter==0 or item.difficulty()==FILTERS[prefs.filter] or (prefs.filter==1 and item.mood=="Normal-Hard")):
 					visible_ids.append(i)
 			var count: int = visible_ids.size()
 			for slot: int in count:
@@ -359,16 +420,21 @@ func _layout() -> void:
 				var row: int = slot/columns
 				var across: int = mini(count-row*columns,columns)
 				var w: float = minf(478,1180.0/columns)
-				var height: float = 223 if tab==0 else 402
-				var y: float = 387 if count<=5 else 271+row*233
-				button("stage_"+str(visible_ids[slot]),"",640+(slot%columns-(across-1)*.5)*w,y,w-11,height,white)
+				var height: float = 204 if tab==0 else 402
+				var y: float = 366 if count<=5 else 262+row*215
+				button("stage_"+str(visible_ids[slot]),"",640+(-1 if Words.arabic else 1)*(slot%columns-(across-1)*.5)*w,y,204 if tab==0 else w-11,height,white)
 			lobby.ids = visible_ids
-			for j: int in 4:
-				button("tab_"+str(j),"",272+j*270,59,262,62,white)
+			for j: int in 5:
+				button("tab_"+str(j),"",244+(4-j if Words.arabic else j)*226,53,216,58,white)
 			button("title","Title",79,58,102,49,white,22)
-			for j: int in 4:
-				button("filter_"+str(j),FILTERS[j],315+j*135,125,124,42,t.accent if prefs.filter==j else white,21)
-			button("random","Surprise Me!",961,124,244,47,t.primary,25)
+			for j: int in FILTERS.size():
+				button("filter_"+str(j),FILTERS[j],251+j*139,118,127,39,home.accent if prefs.filter==j else white,19)
+			button("random","Surprise Me!",1022,118,231,42,home.primary,22)
+			button("favorite","Star",228,623,209,42,white,20,"star")
+			button("cut","FULL",449,623,197,42,home.accent,20)
+			button("rate","Speed",666,623,200,42,white,20)
+			button("relax","No Fail",906,623,245,42,white,20)
+			_bar()
 		Screen.PLAY:
 			if stage.mode=="echo":
 				button("assist","Cue Assist  " + ("ON" if prefs.assist else "OFF"),1085,53,190,51,t.secondary if prefs.assist else white,23)
@@ -384,8 +450,9 @@ func _layout() -> void:
 			button("offset","",800,265,319,73,white)
 			button("volume","",800,364,319,73,white)
 			button("silence","SFX  "+("Muted" if prefs.muted else "On"),800,464,285,55,t.accent,26)
+			button("tick","Beat Tick  "+_yes(prefs.tick),800,539,285,55,t.secondary,23)
 			if stage.mode=="echo":
-				button("assist","Cue Assist  "+("ON" if prefs.assist else "OFF"),800,539,285,55,t.secondary,24)
+				button("assist","Cue Assist  " + _yes(prefs.assist),477,595,236,36,white,20)
 		Screen.RESULTS:
 			button("retry","Retry",417,589,126,63,t.primary,27)
 			button("select","Stages",559,589,134,63,t.secondary,26)
@@ -399,9 +466,12 @@ func _layout() -> void:
 		Screen.SETTINGS:
 			for i: int in 3:
 				for side: int in [-1,1]:
-					button(str(i)+str(side),"",787+side*102,241+i*79,51,51,t.accent,24,"plus" if side>0 else "minus")
-			button("assist","Cue Assist  " + ("ON" if prefs.assist else "OFF"),640,461,308,48,t.secondary,24)
-			button("input_lock","Input   "+InputModeManager.NAMES[prefs.input_lock],640,522,392,45,white,22)
+					button(str(i)+str(side),"",780+side*95,206+i*53,43,41,t.accent,22,"plus" if side>0 else "minus")
+			button("assist","Cue Assist  "+_yes(prefs.assist),496,382,263,46,t.secondary,21)
+			button("input_lock","Input   "+InputModeManager.NAMES[prefs.input_lock],788,382,268,46,white,20)
+			button("pitch","Pitch Lock  "+_yes(prefs.preserve_pitch),496,447,263,46,white,21)
+			button("tick","Beat Tick  "+_yes(prefs.tick),788,447,268,46,white,21)
+			button("language","Language     العربية" if not Words.arabic else "اللغة     English",640,513,397,51,t.accent,25)
 			button("title","Done",640,586,236,54,t.primary)
 
 	if using_pad and screen==Screen.TITLE:
@@ -422,6 +492,43 @@ func _action(id: String) -> void:
 		_filter(int(id.right(1)))
 		return
 	match id:
+		"language","pitch","tick":
+			var focus: int = selected
+			if id=="language":
+				Words.arabic = not Words.arabic
+				prefs.language = "ar" if Words.arabic else "en"
+			elif id=="pitch":
+				prefs.preserve_pitch = not prefs.preserve_pitch
+			else:
+				prefs.tick = not prefs.tick
+				Conductor.beat_tick = prefs.tick and screen==Screen.PAUSE
+				if prefs.tick:
+					Conductor.sound(Conductor.tick_sound,1,-INF,-7)
+			prefs.save()
+			_layout()
+			selected = focus
+			lobby.queue_redraw()
+		"favorite","rate","relax","cut":
+			if visible_ids.is_empty():
+				return
+			focused = clampi(focused,0,visible_ids.size()-1)
+			var item: StageConfig = roster[visible_ids[focused]]
+			match id:
+				"favorite":
+					if item.id in prefs.favorites:
+						prefs.favorites.erase(item.id)
+					else:
+						prefs.favorites.append(item.id)
+					if prefs.filter==4:
+						_change_tab(tab)
+				"rate": chosen_rate = (chosen_rate+1)%SPEEDS.size()
+				"relax": prefs.relaxed = not prefs.relaxed
+				"cut":
+					if item.options.has("short_start_sec"):
+						prefs.short_cut = not prefs.short_cut
+			prefs.save()
+			selected = focused
+			_bar()
 		"random":
 			if not visible_ids.is_empty():
 				_launch(visible_ids.pick_random())
@@ -431,6 +538,7 @@ func _action(id: String) -> void:
 			prefs.input_lock = (prefs.input_lock+1)%4
 			input_mode.lock = prefs.input_lock
 			_set_pad(input_mode.observe(input_mode.active))
+			Words.touch = input_mode.active==3
 			prefs.save()
 			_layout()
 		"speed","timing","silence","offset","volume":
@@ -477,29 +585,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		event = make_input_local(event)
 		if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
 			_set_pad(input_mode.observe(3 if event is InputEventScreenTouch else 2))
+			Words.touch = input_mode.active==InputModeManager.Mode.TOUCH
 		if screen==Screen.PAUSE and _slider_input(event):
 			return
 	elif event is InputEventKey and event.pressed:
 		_set_pad(input_mode.observe(2))
+		Words.touch = input_mode.active==InputModeManager.Mode.TOUCH
 		if screen==Screen.PAUSE and selected>=0 and event.keycode in [KEY_LEFT,KEY_RIGHT] and buttons[selected].id in ["offset","volume","speed"]:
 			_tune(buttons[selected].id,1 if event.keycode==KEY_RIGHT else -1)
 			return
 	if wipe>0:
 		return
+	if screen==Screen.PLAY and resume_count>0:
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_R,KEY_ESCAPE]:
+			if event.keycode==KEY_R:
+				_play()
+			else:
+				_pause(true)
+		return
+	if screen==Screen.PLAY and stage.mode=="saber":
+		if event is InputEventKey:
+			if saber.press(event) or event.keycode not in [KEY_R,KEY_ESCAPE]:
+				return
+		elif event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
+			if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed and locate(event.position)>=0:
+				pass
+			elif saber.pointer(event):
+				return
+			elif not (event is InputEventScreenTouch or event is InputEventMouseButton):
+				return
 	if screen==Screen.SELECT and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_C,KEY_V,KEY_S,KEY_N]:
+			_action({KEY_C:"cut",KEY_V:"rate",KEY_S:"favorite",KEY_N:"relax"}[event.keycode])
+			return
 		if event.keycode in [KEY_Q,KEY_E,KEY_TAB]:
-			_change_tab(posmod(tab+(-1 if event.keycode==KEY_Q or event.shift_pressed else 1),4))
+			_change_tab(posmod(tab+(-1 if event.keycode==KEY_Q or event.shift_pressed else 1),5))
 			return
 		if event.keycode in [KEY_F,KEY_R]:
-			_action("random" if event.keycode==KEY_R else "filter_"+str((prefs.filter+1)%4))
+			_action("random" if event.keycode==KEY_R else "filter_"+str((prefs.filter+1)%FILTERS.size()))
 			return
-		if event.keycode in [KEY_1,KEY_2,KEY_3,KEY_4]:
+		if event.keycode in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]:
 			_change_tab(event.keycode-KEY_1)
 			return
 	if (stage.category==3 or stage.mode=="brawl") and screen in [Screen.PLAY,Screen.PAUSE]:
 		if _heist_input(event):
 			return
-	elif screen==Screen.PLAY and stage.mode!="echo" and _arcade_input(event):
+	elif screen==Screen.PLAY and stage.mode not in ["echo","saber"] and _arcade_input(event):
 		return
 	if event is InputEventKey and not event.pressed:
 		_release(event.keycode)
@@ -528,6 +659,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			keyboard = true
 			var direction: int = -1 if code in [KEY_UP,KEY_LEFT] else 1
 			if screen==Screen.SELECT and code!=KEY_TAB:
+				if Words.arabic and code in [KEY_LEFT,KEY_RIGHT]:
+					direction *= -1
 				if code in [KEY_UP,KEY_DOWN]:
 					direction *= 5 if visible_ids.size()>5 else 1
 				selected = posmod(selected+direction,visible_ids.size()) if selected>=0 and not visible_ids.is_empty() else 0
@@ -537,8 +670,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		hover(event.position)
 		var pointer: int = event.index+1 if event is InputEventScreenTouch else 0
 		if event.pressed:
+			if screen==Screen.SELECT and event is InputEventScreenTouch and selected>=0 and selected<visible_ids.size() and selected!=focused:
+				focused = selected
+				_bar()
+				pressed = -1
+				return
 			pressed = selected
-			if selected < 0:
+			if selected < 0 and (screen!=Screen.PLAY or stage.mode!="saber"):
 				_tap(pointer)
 		else:
 			_release(pointer)
@@ -548,6 +686,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				_action(buttons[clicked].id)
 
 func _process(delta: float) -> void:
+	if resume_count>0:
+		var left: int = maxi(0,3-floori((Time.get_ticks_msec()-resumed_at)/resume_step))
+		if left!=resume_count:
+			resume_count = left
+			if left>0:
+				Conductor.sound(Conductor.tick_sound,1,-INF,-7)
+			else:
+				Conductor.pause(false)
+	if screen==Screen.SELECT:
+		_preview(delta)
 	if using_pad or pad.nav>=0:
 		_navigate(delta)
 	if wipe>0:
@@ -561,12 +709,8 @@ func _process(delta: float) -> void:
 		if screen==Screen.SELECT and selected!=lobby.focus and selected>=0:
 			if selected<visible_ids.size():
 				_sound(roster[visible_ids[selected]],"cue",1.25)
-			elif buttons[selected].id.begins_with("tab_"):
-				for item: StageConfig in roster:
-					if item.category==selected-visible_ids.size():
-						Conductor.sound(item.sounds.cue,1.6)
-						break
-		lobby.focus = selected
+
+		lobby.focus = focused if screen==Screen.SELECT else selected
 		lobby.intro = intro
 		lobby.queue_redraw()
 	animate_buttons(delta)
@@ -575,8 +719,8 @@ func _process(delta: float) -> void:
 	var beat: float = Conductor.song_beat
 	var flash: float = 0
 	if playing:
-		if screen == Screen.PLAY:
-			if judge.duel and judge.duel.ended and beat-judge.duel.finish_beat>=2:
+		if screen == Screen.PLAY and resume_count==0:
+			if judge.duel and judge.duel.ended and not clip and not prefs.relaxed and beat-judge.duel.finish_beat>=2:
 				_results()
 				return
 			if stage.mode=="vault" and not judge.held.is_empty() and beat>=latch_at and latch_at<judge.held.event.beat:
@@ -585,7 +729,7 @@ func _process(delta: float) -> void:
 				latch_at += .5
 			if stage.mode=="arena":
 				view.arena.advance(beat,_axis())
-				if view.arena.hp<=0:
+				if view.arena.hp<=0 and not prefs.relaxed:
 					_results()
 					return
 			_expire(Conductor.song_time_sec)
@@ -621,6 +765,10 @@ func _process(delta: float) -> void:
 	world.position = Vector2(640,360)*(1-world.scale.x)+Vector2(0,4*punch*cos(flash*9))
 	var bleed: Color = t.background if not lobby.visible else home.background
 	if canvas:
+		# Evict between frames so every stamp in the current list stays live.
+		if prints.size()>4:
+			prints.clear()
+			canvas.clearPrints()
 		paint_transform(Transform2D.IDENTITY)
 		paint_rect(Rect2(-256,-200,1792,1120),bleed)
 		if lobby.visible:
@@ -645,8 +793,8 @@ func illustrate() -> void:
 				_hud(pulse)
 		_:
 			paint_rect(Rect2(-260,-160,1800,1040),Color(ink,.42))
-			var h: float = 580 if screen == Screen.RESULTS else 548
-			var w: float = 704 if screen==Screen.PAUSE else (670 if screen==Screen.RESULTS else 610)
+			var h: float = 580 if screen == Screen.RESULTS else 554
+			var w: float = 704 if screen==Screen.PAUSE else (670 if screen in [Screen.RESULTS,Screen.SETTINGS] else 610)
 			if t.panel:
 				image(t.panel,640,360,w,h)
 			elif world.visible and (stage.mode in ["arena","brawl"] or (stage.mode=="vault" and screen==Screen.RESULTS and stage.id=="stage_12")):
@@ -665,10 +813,10 @@ func illustrate() -> void:
 						hint = "Reconnect controller and release controls"
 					label(hint,640,191,21,ink)
 				Screen.SETTINGS:
-					label("Settings",640,155,62,t.accent,8)
+					label("Settings",640,140,51,t.accent,8)
 					for i: int in 3:
-						label(["Music","Sound FX","Offset"][i],510,241+i*79,32,ink)
-						label(["%d%%"%prefs.music,"%d%%"%prefs.effects,"%+d ms"%prefs.global_offset_ms][i],787,241+i*79,27,ink)
+						label(["Music","Sound FX","Offset"][i],510,206+i*53,27,ink,0,Color.TRANSPARENT,220)
+						label(["%d%%"%prefs.music,"%d%%"%prefs.effects,"%+d ms"%prefs.global_offset_ms][i],780,206+i*53,27,ink,0,Color.TRANSPARENT,131)
 				Screen.CALIBRATE, Screen.SAVED: _calibration(pulse)
 				Screen.RESULTS: _score(pulse)
 	var skin: String = stage.mode if world.visible and (stage.mode!="vault" or stage.id=="stage_12") else "echo"
@@ -678,17 +826,34 @@ func illustrate() -> void:
 		for item: StageConfig in roster:
 			if item.category==tab:
 				palette(item.theme)
-				skin = "arena" if tab==3 else item.mode
+				skin = "arena" if tab>=3 else item.mode
 				break
 	draw_buttons(skin)
 	if screen==Screen.PAUSE:
 		_draw_slider("offset","Stage offset",265,float(prefs.offsets.get(stage.id,0)),-150,150," ms")
 		_draw_slider("volume","SFX volume",364,prefs.effects,0,100,"%")
-	if screen in [Screen.PLAY,Screen.PAUSE,Screen.RESULTS] and not ranked:
-		label("PRACTICE   "+str(SPEEDS[speed_index])+"x",640,612 if screen==Screen.PAUSE else (86 if screen==Screen.RESULTS else 97),19,white,6)
+	if screen in [Screen.PLAY,Screen.PAUSE,Screen.RESULTS]:
+		var tags: PackedStringArray = []
+		if clip and screen!=Screen.PLAY:
+			tags.append(Words.get_text("SHORT"))
+		if not ranked:
+			tags.append(Words.get_text("PRACTICE")+" "+str(SPEEDS[speed_index])+"x")
+		elif mark_rate>=1.15:
+			tags.append(Words.get_text("TURBO")+" "+str(mark_rate)+"x")
+		if not tags.is_empty():
+			var y: int = 97 if screen==Screen.PLAY else (596 if screen==Screen.PAUSE else 84)
+			var px: int = 258 if screen==Screen.PLAY else 640
+			var space: int = 204 if screen==Screen.PLAY else (348 if tags.size()==2 else 215)
+			box(px,y,space,33,17,ink)
+			label("   /   ".join(tags),px,y,19,t.accent if ranked else white,0,Color.TRANSPARENT,space-18)
 	if screen==Screen.PLAY and prefs.timing and is_finite(timing_error) and Conductor.song_time_sec-feedback_time<.34:
 		var micro: String = "ON TIME" if absf(timing_error)<4 else ("EARLY" if timing_error<0 else "LATE")
 		label("%s  %+.0f ms"%[micro,timing_error],640,137 if stage.mode=="echo" else 115,21,white,6)
+	if screen==Screen.PLAY and resume_count>0:
+		paint_rect(Rect2(-160,-140,1600,1000),Color(ink,.38))
+		oval(640,348,99,99,white,8)
+		arc(640,348,84,-PI/2,-PI/2+TAU*(1-fposmod((Time.get_ticks_msec()-resumed_at)/resume_step,1)),t.primary,11)
+		label(str(resume_count),640,344,107,ink)
 	if using_pad:
 		_pad_prompts()
 	if screen==Screen.SELECT:
@@ -736,6 +901,13 @@ func _transition() -> void:
 		label(stage.title,0,-7,76,white)
 		paint_rect(Rect2(-72,87,144,9),t.primary)
 		back()
+	elif stage.mode=="saber":
+		move(640+(u-.5)*3900,360,-.13)
+		ribbon(0,0,1860,1360,ink)
+		for d: int in [-1,1]:
+			ribbon(0,d*148,1590,22,t.primary if d<0 else t.secondary)
+		label(stage.title,0,0,68,white)
+		back()
 	elif stage.mode=="vault":
 		move(640+(u-.5)*3870,360,-.132)
 		HeistPrint.strip(self,1710,1240,ink)
@@ -755,7 +927,7 @@ func _transition() -> void:
 
 func _footer(message: String) -> void:
 	box(640,683,maxf(364,f.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x+48),45,24,ink)
-	label(message,640,681,24,white)
+	label(message,640,681,24,white,0,Color.TRANSPARENT,1080)
 
 func _hud(pulse: float) -> void:
 	var beat: float = Conductor.song_beat
@@ -786,7 +958,7 @@ func _hud(pulse: float) -> void:
 	move(640,72,-.035 if listening else .035)
 	box(0,5,300,79,40,ink)
 	box(0,0,300,79,40,color,6)
-	label(word,0,-3,48,white if listening else ink)
+	label(word,0,-3,48,white if listening else ink,0,Color.TRANSPARENT,271)
 	back()
 	var age: float = Conductor.song_time_sec-caller_time
 	if age < t.cue_burst_sec:
@@ -914,7 +1086,7 @@ func _score(pulse: float) -> void:
 		paint_rect(Rect2(390,498,500,12),ink)
 		paint_rect(Rect2(390,498,5*judge.accuracy(),12),t.primary)
 		return
-	label("%.1f%% accuracy    /    %d max combo"%[judge.accuracy(),judge.best],640,225,32,ink)
+	label("%.1f%%   %s     /     %d   %s"%[judge.accuracy(),Words.get_text("accuracy"),judge.best,Words.get_text("max combo")],640,225,32,ink,0,Color.TRANSPARENT,522)
 	for i: int in 4:
 		var x: float = 433+138*i
 		var key: String = ["perfect","good","early","miss"][i]
@@ -944,6 +1116,8 @@ func _score(pulse: float) -> void:
 	label("+%d ms"%limit,853,520,20,ink)
 
 func _change_tab(index: int) -> void:
+	_clear_preview()
+	focused = 0
 	tab = index
 	_layout()
 	selected = 0
@@ -1129,6 +1303,8 @@ func _set_pad(value: bool) -> void:
 				item.icon = "" if value else "pause"
 				item.size.x = 84 if value else 55
 	lobby.gamepad = value
+	if screen==Screen.SELECT:
+		_bar()
 	if view:
 		view.gamepad = value
 	controls = "A / X  or  RT / LT" if value else "Space  /  Z  /  Tap"
@@ -1158,6 +1334,12 @@ func _pad_input(event: InputEvent) -> void:
 	if screen==Screen.PLAY and stage.mode=="arena" and wipe<=0:
 		Conductor.sample()
 		view.arena.advance(Conductor.song_beat,_axis())
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y,JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y] and screen==Screen.PLAY and stage.mode=="saber":
+		if absf(event.axis_value)>.25:
+			_set_pad(input_mode.observe(1))
+		if wipe<=0 and resume_count==0:
+			saber.flick(event.axis,event.axis_value)
+		return
 	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
 		pad.motion(event)
 		if pad.axis().length()>.25:
@@ -1177,10 +1359,19 @@ func _pad_input(event: InputEvent) -> void:
 	_set_pad(input_mode.observe(1))
 	if wipe>0:
 		return
-	if event.is_action("restart") and screen in [Screen.PLAY,Screen.PAUSE,Screen.RESULTS]:
+	if screen==Screen.SELECT and (event.is_action("pause") or event.is_action("restart") or event is InputEventJoypadMotion):
+		if selected>=0 and selected<visible_ids.size():
+			focused = selected
+		if event is InputEventJoypadMotion:
+			_action("cut" if event.axis==JOY_AXIS_TRIGGER_LEFT else "favorite")
+		else:
+			_action("rate" if event.is_action("pause") else "relax")
+	elif event.is_action("restart") and screen in [Screen.PLAY,Screen.PAUSE,Screen.RESULTS]:
 		_play()
 	elif event.is_action("pause") and screen in [Screen.PLAY,Screen.PAUSE]:
 		_pause(screen==Screen.PLAY)
+	elif screen==Screen.PLAY and stage.mode=="saber" and (resume_count>0 or saber.press(event)):
+		return
 	elif event.is_action("ui_cancel"):
 		match screen:
 			Screen.PLAY,Screen.PAUSE: _pause(screen==Screen.PLAY)
@@ -1188,11 +1379,12 @@ func _pad_input(event: InputEvent) -> void:
 			Screen.CALIBRATE,Screen.SAVED: _action("back")
 			Screen.SETTINGS,Screen.SELECT: _title()
 	elif screen==Screen.SELECT and event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_X,JOY_BUTTON_Y]:
-		_action("random" if event.button_index==JOY_BUTTON_Y else "filter_"+str((prefs.filter+1)%4))
+		_action("random" if event.button_index==JOY_BUTTON_Y else "filter_"+str((prefs.filter+1)%FILTERS.size()))
 	elif screen==Screen.SELECT and (event.is_action("mode_prev") or event.is_action("mode_next")):
-		_change_tab(posmod(tab+(-1 if event.is_action("mode_prev") else 1),4))
+		_change_tab(posmod(tab+(-1 if event.is_action("mode_prev") else 1),5))
 	elif screen==Screen.PLAY:
-		_pad_play(event,token)
+		if resume_count==0:
+			_pad_play(event,token)
 	elif screen==Screen.CALIBRATE:
 		if event.is_action("hand_left") or event.is_action("hand_right"):
 			_tap(token)
@@ -1223,6 +1415,8 @@ func _navigate(delta: float) -> void:
 	if screen==Screen.SELECT:
 		if visible_ids.is_empty():
 			return
+		if Words.arabic and direction<2:
+			step *= -1
 		if direction>=2 and visible_ids.size()>5:
 			step *= 5
 		selected = posmod(selected+step,visible_ids.size())
@@ -1233,9 +1427,9 @@ func _navigate(delta: float) -> void:
 		selected = ORDER[posmod(ORDER.find(selected)+step,3)]
 	elif screen==Screen.SETTINGS:
 		if direction>=2:
-			var row: int = posmod((selected>>1 if selected<6 else selected-3)+step,6)
-			selected = row*2+(selected%2) if row<3 else row+3
-		elif selected<6:
+			var row: int = posmod((selected>>1 if selected<10 else selected-5)+step,7)
+			selected = row*2+(selected%2) if row<5 else row+5
+		elif selected<10:
 			selected = selected^1
 	else:
 		selected = posmod(selected+step,buttons.size())
@@ -1319,8 +1513,10 @@ func _tune(id: String,step: int,ratio: float = -1.0) -> void:
 	var focus: int = selected
 	match id:
 		"speed":
-			speed_index = posmod(speed_index+step,3)
-			if speed_index!=2:
+			speed_index = posmod(speed_index+step,SPEEDS.size())
+			mark_rate = minf(mark_rate,SPEEDS[speed_index])
+			judge.rate = SPEEDS[speed_index]
+			if speed_index<2:
 				ranked = false
 		"silence": prefs.muted = not prefs.muted
 		"timing": prefs.timing = not prefs.timing
@@ -1359,3 +1555,68 @@ func _draw_slider(id: String,title: String,y: float,value: float,low: float,high
 	stroke(Vector2(669,y+14),Vector2(931,y+14),7,ink)
 	stroke(Vector2(669,y+14),Vector2(x,y+14),5,t.primary)
 	oval(x,y+14,11,11,t.accent if selected>=0 and buttons[selected].id==id else white,4)
+
+func _slice(hand: int,direction: String) -> void:
+	if not judge or judge.notes.is_empty() or resume_count>0:
+		return
+	var now: float = Conductor.sample()
+	_expire(now)
+	view.call("swing",hand,direction)
+	if now<judge.notes.front().time-.2*judge.rate or now>judge.notes.back().time+.2*judge.rate:
+		_sound(stage,"arc")
+		return
+	var result: Dictionary = judge.strike(now,hand,Vector2.ZERO,false,"",false,direction)
+	# The paired stroke owns one combined impact. Never queue a separate
+	# sound between simultaneous edges on the same input packet.
+	if not result.is_empty():
+		_react(result)
+
+func _clear_preview() -> void:
+	Conductor.fade_preview()
+	preview_wait = 0
+	preview_index = -1
+	if preview_item:
+		if preview_item!=stage:
+			preview_item.release_song()
+		preview_item = null
+
+func _preview(delta: float) -> void:
+	if wipe>0:
+		return
+	if selected>=0 and selected<visible_ids.size():
+		if focused!=selected:
+			focused = selected
+			_bar()
+		var index: int = visible_ids[selected]
+		if preview_index!=index:
+			_clear_preview()
+			preview_index = index
+			preview_wait = .48
+	if preview_wait>0 and preview_index>=0:
+		preview_wait -= delta
+		if preview_wait<=0:
+			preview_item = roster[preview_index]
+			Conductor.audition(preview_item.music,preview_item.options.get("preview_sec",64*60/preview_item.bpm),prefs.music*.008)
+
+func _yes(value: bool) -> String:
+	return Words.get_text("ON" if value else "OFF")
+
+func _bar() -> void:
+	var item: StageConfig = null if visible_ids.is_empty() else roster[visible_ids[clampi(focused,0,visible_ids.size()-1)]]
+	var controller: bool = using_pad
+	for option: Choice in buttons:
+		match option.id:
+			"favorite":
+				var starred: bool = item!=null and item.id in prefs.favorites
+				option.color = home.accent if starred else home.paper
+				option.caption = ("RT  " if controller else "S  ")+Words.get_text("Starred" if starred else "Star")
+			"cut":
+				var can_cut: bool = item!=null and item.options.has("short_start_sec")
+				option.color = home.accent if can_cut and prefs.short_cut else home.paper
+				option.caption = (("LT  " if controller else "C  ") if can_cut else "")+Words.get_text("SHORT" if can_cut and prefs.short_cut else "FULL")
+			"rate":
+				option.caption = ("Menu  " if controller else "V  ")+str(SPEEDS[chosen_rate])+"×"
+				option.color = home.primary if chosen_rate>2 else home.paper
+			"relax":
+				option.caption = ("View  " if controller else "N  ")+Words.get_text("No Fail")+"  "+_yes(prefs.relaxed)
+				option.color = home.secondary if prefs.relaxed else home.paper

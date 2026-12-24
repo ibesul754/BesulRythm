@@ -1,18 +1,18 @@
-# Beat Parade!
+# BesulRythm
 
-Twenty-one playable stages in four categories, built in typed GDScript. The songs, effects, fonts and artwork are included. All stages are unlocked.
+Twenty-five playable stages in five categories, built in typed GDScript. The songs, effects, fonts and artwork are included. All stages are unlocked.
 
-![Beat Parade title parade](docs/title.png)
+![BesulRythm title parade](docs/title.png)
 
 **Xbox controller and Dev Mode** — [Controller map, Web export and Windows signing guide](XBOX_DEV_MODE.md). Open the project normally for desktop gamepad play.
 
-**No Windows PC?** [Download Xbox Update 4](https://github.com/ibesul754/BesulRythm/releases/download/xbox-update-4/Beat-Parade-Xbox.zip) and follow the [Android to Xbox instructions](ANDROID_XBOX.md) to install it from your phone.
+**No Windows PC?** [Download Xbox Update 5](https://github.com/ibesul754/BesulRythm/releases/download/xbox-update-5/BesulRythm-Xbox.zip) and follow the [Android to Xbox instructions](ANDROID_XBOX.md) to install it from your phone.
 
 ## Start playing
 
 Open `project.godot` with Godot 4.7.2, wait for import and press F5. The game ships with all music and effects. No Python installation is needed to play.
 
-Use LB/RB or Q/E to switch modes, X/F to filter and Y/R for a surprise. In play, Menu or Escape pauses. View or R restarts. Pause includes live timing trim, SFX controls, hit timing feedback and slower practice rates.
+Use LB/RB or Q/E to switch modes, X/F to filter and Y/R for a surprise. In play, Menu or Escape pauses. View or R restarts. Pause includes live timing trim, SFX controls, hit timing feedback and six rates from 0.75× to 1.5×. Choose English or العربية in Settings. Press C for a short edit, S for a favorite, V for speed and N for no-fail practice on Stage Select.
 
 ### CALL & RESPONSE
 
@@ -45,6 +45,14 @@ Parry with A, LT or Z. Counter with X, RB or RT on a pad, X on keyboard. Use bot
 12 HEIST GROOVE! · 18 Specialist · 19 Chase · 20 Memories of You · 21 Super Mario Theme
 
 Price is the heist stage. Use A for taps, RT for sustains and X twice for doubles. Press both triggers together for chords. On keyboard use Z/X and hold Space for ribbons. On touch, TAP plus DOUBLE makes a chord. Chase uses the duel controls with extra holds and pairs.
+
+### SABER SLASH!
+
+![The four slicing stages](docs/saber.png)
+
+22 Trigger Happy Havoc · 23 OSHIOKI Fly Helicopter · 24 Stranger Than Heaven · 25 The Whims of Fate
+
+Slice when the block reaches a bracket. The left hand uses WASD, D-pad or the left stick. The right uses arrows, ABXY or the right stick. Match both hands for a linked pair or squeeze LT and RT together. Swipe on opposite halves on mobile. Follow bent ribbons with a second swipe at the tail. Move in the direction of the wall arrow to dodge.
 
 [All charts, controls and tests](CUSTOMIZING.md) · [Soundtrack timing and sections](docs/SOUNDTRACKS.md)
 

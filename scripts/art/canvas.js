@@ -46,6 +46,7 @@
         },
         // Cache vector backgrounds at display density. Keep a bounded set of
         // transparent layers, independently of the song and imported textures.
+        clearPrints() {prints.clear();},
         bake(id,w,h,data) {
             const layer=document.createElement('canvas');
             layer.width=Math.ceil(w*1.5);
@@ -137,6 +138,7 @@
                     }
                     case 9: {
                         const size=v[i++],w=v[i++],border=v[i++],font=v[i++],value=strings[text++];
+                        ctx.direction=/[ء-ي]/.test(value)?'rtl':'ltr';
                         ctx.font=size+'px Parade'+font+', sans-serif';
                         if (w>0) {
                             ctx.lineWidth=w;

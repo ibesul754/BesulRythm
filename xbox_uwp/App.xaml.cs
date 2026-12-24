@@ -11,11 +11,11 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
 using WebView2 = Microsoft.UI.Xaml.Controls.WebView2;
 
-namespace BeatParade
+namespace BesulRythm
 {
     sealed partial class App : Application
     {
-        const string Host = "beatparade.example";
+        const string Host = "besulrythm.example";
         WebView2 browser;
         bool ready;
         string previous;
@@ -45,7 +45,7 @@ namespace BeatParade
             var view = ApplicationView.GetForCurrentView();
             view.SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow);
             var status = new TextBlock {
-                Text = "BEAT PARADE!     /     Loading the arcade…",
+                Text = "BesulRythm     /     Loading the arcade…",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(96),
                 FontSize = 32, Foreground = new SolidColorBrush(Windows.UI.Colors.White)
             };
@@ -89,7 +89,7 @@ namespace BeatParade
                 // The game owns navigation. Avoid double dispatch via the browser
                 // gamepad API and the Xbox focus/cursor system.
                 await core.AddScriptToExecuteOnDocumentCreatedAsync(@"
-                    window.beatParadeXbox = true;
+                    window.BesulRythmXbox = true;
                     chrome.webview.addEventListener('message', event => {
                         if (Array.isArray(event.data) && window.beatPad) window.beatPad(...event.data);
                     });
@@ -144,13 +144,15 @@ namespace BeatParade
             }
             if (currentPad == null) currentPad = pads[0];
             var p = currentPad.GetCurrentReading();
-            // Windows left Y points up. Godot positive Y points down. Keep both
+            // Windows stick Y points up. Godot positive Y points down. Keep both
             // triggers in one packet so simultaneous slams share one sample.
             // Suppress noise at rest without dropping button edges or diagonals.
             bool idle = p.LeftThumbstickX * p.LeftThumbstickX + p.LeftThumbstickY * p.LeftThumbstickY < .0625;
-            var packet = string.Format(CultureInfo.InvariantCulture, "[{0},{1:F3},{2:F3},{3:F3},{4:F3}]",
+            bool rightIdle = p.RightThumbstickX * p.RightThumbstickX + p.RightThumbstickY * p.RightThumbstickY < .0625;
+            var packet = string.Format(CultureInfo.InvariantCulture, "[{0},{1:F3},{2:F3},{3:F3},{4:F3},{5:F3},{6:F3}]",
                 (uint)p.Buttons, idle ? 0 : p.LeftThumbstickX, idle ? 0 : -p.LeftThumbstickY,
-                p.LeftTrigger < .1 ? 0 : p.LeftTrigger, p.RightTrigger < .1 ? 0 : p.RightTrigger);
+                p.LeftTrigger < .1 ? 0 : p.LeftTrigger, p.RightTrigger < .1 ? 0 : p.RightTrigger,
+                rightIdle ? 0 : p.RightThumbstickX, rightIdle ? 0 : -p.RightThumbstickY);
             if (previous == packet) return;
             browser.CoreWebView2.PostWebMessageAsJson(packet);
             previous = packet;

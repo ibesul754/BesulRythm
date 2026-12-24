@@ -122,7 +122,7 @@ func navigation() -> void:
 	tap(JOY_BUTTON_START)
 	check(game.screen==game.Screen.PAUSE and not clock.is_playing,"pause")
 	tap(JOY_BUTTON_B)
-	check(game.screen==game.Screen.PLAY and clock.is_playing,"resume")
+	check(game.screen==game.Screen.PLAY and game.resume_count==3 and not clock.is_playing,"resume lead-in")
 	var before: Judgment = game.judge
 	tap(JOY_BUTTON_BACK)
 	check(before!=game.judge,"View restarts")
@@ -224,7 +224,7 @@ func arena(index: int) -> void:
 	game.bridge.read([0,0,0,0,0])
 	game.bridge.read([1,0,0,0,0])
 	game.bridge.read([0,0,0,0,0])
-	check(game.screen==game.Screen.PLAY and clock.is_playing,"neutral then Start resumes")
+	check(game.screen==game.Screen.PLAY and game.resume_count==3 and not clock.is_playing,"neutral then Start counts in")
 
 func run() -> void:
 	validate_files()

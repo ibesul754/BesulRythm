@@ -43,8 +43,39 @@
         node.start(started,loop?offset%track.duration:Math.min(offset,track.duration));
         source=node;
     }
+    let demo=null, demoEpoch=0, demoGain=ctx.createGain();
+    demoGain.connect(ctx.destination);
+    function cancelDemo() {
+        demoEpoch++;
+        if (demo) { demo.stop(); demo.disconnect(); demo=null; }
+    }
     window.ParadeAudio={
+        cancelDemo,
+        demoReady() {return !!demo;},
+        demoLevel(level) {demoGain.gain.setTargetAtTime(level,ctx.currentTime,.012);},
+        audition(key,data,hz,channels,begin) {
+            cancelDemo();
+            const id=demoEpoch;
+            const ready=buffer=>{
+                if(id!==demoEpoch) return;
+                previous=buffer;
+                previousKey=key;
+                const node=ctx.createBufferSource();
+                node.buffer=buffer;
+                node.connect(demoGain);
+                demoGain.gain.cancelScheduledValues(ctx.currentTime);
+                demoGain.gain.value=0;
+                node.start(0,begin,7.15);
+                demo=node;
+            };
+            if(this.has(key)) { ready(previous); return; }
+            previous=null;
+            previousKey="";
+            if(hz) ready(pcm(data,hz,channels));
+            else ctx.decodeAudioData(bytes(data).buffer).then(ready).catch(()=>{ if(id===demoEpoch) cancelDemo(); });
+        },
         stop() {
+            cancelDemo();
             epoch++;
             silence();
             track=null;
@@ -54,9 +85,10 @@
         },
         has(key) {return !!key && key===previousKey && !!previous;},
         speed(speed) {rate=speed;},
-        play(key,data,hz,channels,repeating,volume,speed=1) {
+        play(key,data,hz,channels,repeating,volume,speed=1,begin=0) {
             rate=speed;
             this.stop();
+            offset=begin;
             loop=repeating;
             this.volume(volume);
             if (key!==previousKey) { previous=null; previousKey=""; }

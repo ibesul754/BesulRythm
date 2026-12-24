@@ -50,20 +50,20 @@ jobs:
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $dist = Resolve-Path 'xbox_uwp\dist'
-          $archive = [IO.Compression.ZipFile]::OpenRead("$dist\BeatParade.appx")
+          $archive = [IO.Compression.ZipFile]::OpenRead("$dist\BesulRythm.appx")
           try {
-            foreach ($part in 'AppxSignature.p7x','AppxManifest.xml','BeatParade.exe','www/index.html','www/index.pck','www/index.wasm') {
+            foreach ($part in 'AppxSignature.p7x','AppxManifest.xml','BesulRythm.exe','www/index.html','www/index.pck','www/index.wasm') {
               if (!$archive.GetEntry($part)) { throw "Missing $part" }
             }
           } finally { $archive.Dispose() }
           Copy-Item 'ANDROID_XBOX.md' "$dist\INSTALL.txt"
-          Get-FileHash "$dist\BeatParade.appx","$dist\BeatParade.cer" | Format-List
+          Get-FileHash "$dist\BesulRythm.appx","$dist\BesulRythm.cer" | Format-List
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Beat-Parade-Xbox
+          name: BesulRythm-Xbox
           path: |
-            xbox_uwp/dist/BeatParade.appx
-            xbox_uwp/dist/BeatParade.cer
+            xbox_uwp/dist/BesulRythm.appx
+            xbox_uwp/dist/BesulRythm.cer
             xbox_uwp/dist/Dependencies/**
             xbox_uwp/dist/INSTALL.txt
           if-no-files-found: error

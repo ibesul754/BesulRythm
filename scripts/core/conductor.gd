@@ -15,6 +15,23 @@ var is_playing: bool = false
 var global_offset_sec: float = 0.0
 var stage_offset_sec: float = 0.0
 var rate: float = 1.0
+var grid: BeatGrid
+var cut_start: float = 0
+var cut_end: float = 0
+var level: float = 1
+var pitch_fix: bool = false
+var pitch_bus: int
+var shifter: AudioEffectPitchShift = AudioEffectPitchShift.new()
+var mixer_delay: float = 0
+var beat_tick: bool = false
+var next_tick: int = 0
+var tick_sound: AudioStream
+var web_preview: bool = false
+var preview: AudioStreamPlayer = AudioStreamPlayer.new()
+var preview_start: float
+var preview_volume: float
+var preview_age: float = -1
+var cancel_at: float = INF
 var bpm: float = 120.0
 var meter: int = 4
 var lookahead_sec: float = 0.085
@@ -39,10 +56,19 @@ var web_effects: Dictionary[int,int] = {}
 
 func _ready() -> void:
 	process_priority = -100
+	tick_sound = load("res://assets/audio/sfx/tick.wav")
 	if OS.has_feature("web") and OS.has_feature("xbox_web"):
 		JavaScriptBridge.eval(FileAccess.get_file_as_string("res://scripts/core/web_audio.js"),true)
 		web_audio = JavaScriptBridge.get_interface("ParadeAudio")
 	player.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if web_audio else AudioServer.PLAYBACK_TYPE_STREAM
+	AudioServer.add_bus()
+	pitch_bus = AudioServer.bus_count-1
+	AudioServer.set_bus_name(pitch_bus,"Music")
+	shifter.fft_size = AudioEffectPitchShift.FFT_SIZE_1024
+	AudioServer.add_bus_effect(pitch_bus,shifter)
+	AudioServer.set_bus_effect_enabled(pitch_bus,0,false)
+	player.bus = "Music"
+	add_child(preview)
 	add_child(player)
 	player.finished.connect(_finish)
 	for i: int in 16:
@@ -52,16 +78,19 @@ func _ready() -> void:
 		_sounds.append(voice)
 
 func seconds_to_beats(seconds: float) -> float:
-	return seconds * bpm / 60.0
+	return grid.beats(seconds) if grid and not grid.anchors.is_empty() else seconds * bpm / 60.0
 
 func beats_to_seconds(beats: float) -> float:
-	return beats * 60.0 / bpm
+	return grid.seconds(beats) if grid and not grid.anchors.is_empty() else beats * 60.0 / bpm
 
 func start(stream: AudioStream, tempo: float, beats_per_bar: int, loop: bool,
-		events: Array[Dictionary] = [], offset: float = 0.0, speed: float = 1.0) -> void:
+		events: Array[Dictionary] = [], offset: float = 0.0, speed: float = 1.0,
+		begin: float = 0.0, end: float = 0.0, anchors: Array = []) -> void:
 	stop()
-	rate = speed
-	player.pitch_scale = rate
+	cut_start = begin
+	cut_end = end
+	grid = BeatGrid.new(tempo,anchors)
+	_set_speed(speed)
 	bpm = tempo
 	meter = beats_per_bar
 	stage_offset_sec = offset
@@ -85,42 +114,108 @@ func start(stream: AudioStream, tempo: float, beats_per_bar: int, loop: bool,
 	_schedule_cycle = 0
 	_due_cycle = 0
 	_loops = 0
-	_last_position = 0.0
-	_half = -1
+	_last_position = begin
+	_half = maxi(-1,ceili(seconds_to_beats(begin+offset)*2)-1)
+	next_tick = maxi(0,ceili(seconds_to_beats(begin+offset)-.00001))
 	_latency = AudioServer.get_output_latency()
-	if web_audio and (stream is AudioStreamMP3 or (stream is AudioStreamWAV and stream.format==AudioStreamWAV.FORMAT_16_BITS)):
+	if web_audio and not pitch_fix and (stream is AudioStreamMP3 or (stream is AudioStreamWAV and stream.format==AudioStreamWAV.FORMAT_16_BITS)):
 		var key: String = stream.resource_path
 		var encoded: String = ""
 		if not web_audio.has(key):
 			encoded = Marshalls.raw_to_base64(stream.data)
 		web_audio.play(key,encoded,stream.mix_rate if stream is AudioStreamWAV else 0,
-				2 if stream is AudioStreamWAV and stream.stereo else 1,loop,db_to_linear(player.volume_db),rate)
+				2 if stream is AudioStreamWAV and stream.stereo else 1,loop,level,rate,begin)
 		web_track = true
 		_latency = web_audio.latency()
-	_set_time(-_latency*rate + global_offset_sec + stage_offset_sec)
+	_set_time(begin-(_latency+mixer_delay)*rate + global_offset_sec + stage_offset_sec)
 	is_playing = true
 	if not web_track:
-		player.play()
+		player.play(begin)
 
 func tune(offset: float,speed: float) -> void:
 	# Called with the music paused. Keep the playback cursor and re-arm
 	# only cues that have not reached the listener yet.
-	var raw: float = song_time_sec-stage_offset_sec+_latency*rate
+	var raw: float = song_time_sec-stage_offset_sec+(_latency+mixer_delay)*rate
 	stage_offset_sec = offset
-	rate = speed
-	player.pitch_scale = rate
+	_set_speed(speed)
 	if web_track:
 		web_audio.speed(rate)
-	_set_time(raw+offset-_latency*rate)
+	_set_time(raw+offset-(_latency+mixer_delay)*rate)
+	next_tick = maxi(0,floori(song_beat)+1)
 	for voice: AudioStreamPlayer in _sounds:
 		voice.stop()
 	_scheduled = _due
 
+func _set_speed(speed: float) -> void:
+	rate = speed
+	player.pitch_scale = speed
+	var enabled: bool = pitch_fix and not is_equal_approx(speed,1.0)
+	AudioServer.set_bus_effect_enabled(pitch_bus,0,enabled)
+	shifter.pitch_scale = 1.0/speed
+	mixer_delay = 768.0/AudioServer.get_mix_rate() if enabled else 0.0
+	player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM if not web_audio or pitch_fix else AudioServer.PLAYBACK_TYPE_SAMPLE
+
 func refresh_volume() -> void:
+	level = db_to_linear(player.volume_db)
+	_apply_gain(1)
+
+func _apply_gain(factor: float) -> void:
+	var gain: float = maxf(.00001,level*factor)
+	player.volume_db = linear_to_db(gain)
 	if web_audio:
-		web_audio.volume(db_to_linear(player.volume_db))
+		web_audio.volume(gain)
+
+func audition(stream: AudioStream,position: float,volume: float) -> void:
+	preview.stop()
+	preview.stream = stream
+	preview.volume_db = -80
+	preview.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	preview_start = clampf(position,0,maxf(0,stream.get_length()-8))
+	preview_volume = volume
+	preview_age = 0
+	cancel_at = INF
+	web_preview = web_track and (stream is AudioStreamMP3 or (stream is AudioStreamWAV and stream.format==AudioStreamWAV.FORMAT_16_BITS))
+	if web_preview:
+		var key: String = stream.resource_path
+		var data: String = "" if web_audio.has(key) else Marshalls.raw_to_base64(stream.data)
+		web_audio.audition(key,data,stream.mix_rate if stream is AudioStreamWAV else 0,
+			2 if stream is AudioStreamWAV and stream.stereo else 1,preview_start)
+	else:
+		preview.play(preview_start)
+
+func fade_preview() -> void:
+	if preview_age>=0:
+		cancel_at = minf(cancel_at,preview_age+.2)
+
+func _preview(delta: float) -> void:
+	if preview_age<0:
+		return
+	if web_preview and not web_audio.demoReady() and not is_finite(cancel_at):
+		return
+	preview_age += delta
+	var gain: float = minf(smoothstep(0,.32,preview_age),1-smoothstep(6.15,7.1,preview_age))
+	if is_finite(cancel_at):
+		gain = minf(gain,clampf((cancel_at-preview_age)/.2,0,1))
+	if web_preview:
+		web_audio.demoLevel(preview_volume*gain)
+	else:
+		preview.volume_db = linear_to_db(maxf(.00001,preview_volume*gain))
+	_apply_gain(1-.98*gain)
+	if preview_age>=minf(cancel_at,7.1):
+		if web_preview:
+			web_audio.cancelDemo()
+		preview.stop()
+		preview.stream = null
+		preview_age = -1
+		_apply_gain(1)
+
 
 func stop() -> void:
+	web_preview = false
+	preview.stop()
+	preview.stream = null
+	preview_age = -1
+	_apply_gain(1)
 	if web_audio:
 		web_audio.stop()
 	web_track = false
@@ -138,6 +233,7 @@ func pause(value: bool) -> void:
 		web_audio.pause(value)
 		if value:
 			_scheduled = _due
+			next_tick = maxi(0,floori(song_beat)+1)
 	player.stream_paused = value
 	for voice: AudioStreamPlayer in _sounds:
 		voice.stream_paused = value
@@ -161,24 +257,32 @@ func sample() -> float:
 	if _repeat and pos < _last_position - _length * 0.5:
 		_loops += 1
 	_last_position = pos
-	var mix_age: float = 0.0 if web_audio else AudioServer.get_time_since_last_mix()
-	var audible: float = pos + (mix_age - _latency)*rate
+	var mix_age: float = 0.0 if web_audio and not pitch_fix else AudioServer.get_time_since_last_mix()
+	var audible: float = pos + (mix_age - _latency - mixer_delay)*rate
 	_set_time(maxf(song_time_sec, audible + _loops * _length + global_offset_sec + stage_offset_sec))
 	return song_time_sec
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_preview(delta)
 	if not is_playing:
 		return
 	if web_track:
 		if web_audio.failed:
 			web_track = false
-			player.play()
+			player.play(cut_start)
 		elif web_audio.ended():
 			_finish()
 			return
 		elif not web_audio.ready():
 			return
 	sample()
+	if cut_end>0:
+		var left: float = (cut_end-song_time_sec+global_offset_sec+stage_offset_sec)/rate
+		if left<=0:
+			_finish()
+			return
+		if left<2:
+			_apply_gain(smoothstep(0,2,left))
 	while _half < floori(song_beat * 2.0):
 		_half += 1
 		subbeat_hit.emit(_half * 0.5)
@@ -188,7 +292,15 @@ func _process(_delta: float) -> void:
 			if index % meter == 0:
 				bar_hit.emit(floori(float(index) / meter))
 	var ahead: float = maxf(lookahead_sec, _latency + (.14 if web_track else .04))
-	_dispatch(seconds_to_beats(song_time_sec + ahead*rate), song_beat)
+	var horizon: float = seconds_to_beats(song_time_sec+ahead*rate)
+	if not _repeat and beat_tick:
+		while next_tick<=horizon:
+			if next_tick>=song_beat-.1:
+				sound(tick_sound,1,beats_to_seconds(next_tick),-11 if next_tick%meter==0 else -17)
+			next_tick += 1
+	else:
+		next_tick = maxi(0,ceili(song_beat))
+	_dispatch(horizon, song_beat)
 
 func _dispatch(horizon: float, audible_beat: float) -> void:
 	# A lookahead may cross a loop boundary before the playhead does.
@@ -231,7 +343,7 @@ func _finish() -> void:
 		player.play()
 		return
 	is_playing = false
-	_set_time(_length + global_offset_sec + stage_offset_sec)
+	_set_time((cut_end if cut_end>0 else _length) + global_offset_sec + stage_offset_sec)
 	song_finished.emit()
 
 func sound(stream: AudioStream, pitch: float = 1.0, target_sec: float = -INF, trim_db: float = 0.0) -> void:
@@ -269,6 +381,7 @@ func sound(stream: AudioStream, pitch: float = 1.0, target_sec: float = -INF, tr
 func _exit_tree() -> void:
 	stop()
 	player.stream = null
+	AudioServer.remove_bus(pitch_bus)
 	for voice: AudioStreamPlayer in _sounds:
 		voice.stream = null
 	# Let the audio thread release queued WAV playbacks before engine shutdown.

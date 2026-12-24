@@ -4,11 +4,11 @@
          xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
          IgnorableNamespaces="uap mp">
   <!-- Local developer identity. Keep Publisher equal to the signing certificate subject. -->
-  <Identity Name="BeatParade.Dev" Publisher="CN=Beat Parade Dev" Version="1.4.0.0" ProcessorArchitecture="x64"/>
+  <Identity Name="BesulRythm.Dev" Publisher="CN=BesulRythm Dev" Version="1.5.0.0" ProcessorArchitecture="x64"/>
   <mp:PhoneIdentity PhoneProductId="936409ac-39b7-4b8f-a767-a5127dc62a2e" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
   <Properties>
-    <DisplayName>BEAT PARADE!</DisplayName>
-    <PublisherDisplayName>Beat Parade Dev</PublisherDisplayName>
+    <DisplayName>BesulRythm</DisplayName>
+    <PublisherDisplayName>BesulRythm Dev</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -17,8 +17,8 @@
   </Dependencies>
   <Resources><Resource Language="x-generate"/></Resources>
   <Applications>
-    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="BeatParade.App">
-      <uap:VisualElements DisplayName="BEAT PARADE!" Description="Twelve stages of rhythm arcade"
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="BesulRythm.App">
+      <uap:VisualElements DisplayName="BesulRythm" Description="25 rhythm stages and five modes"
           BackgroundColor="#1F1D24" Square150x150Logo="Assets\Square150x150Logo.png"
           Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#1F1D24"/>

@@ -17,6 +17,18 @@ static func valid_event(e: Dictionary, mode: String) -> bool:
 	if e.get("type")=="count":
 		return true
 	match mode:
+		"saber":
+			var dirs: Array[String] = ["left","right","up","down"]
+			match e.get("type"):
+				"wall": return e.get("direction") in ["left","right"]
+				"twin": return e.get("left") in dirs and e.get("right") in dirs
+				"slice","arc":
+					if not number(e.get("hand")) or not number(e.get("lane")) or e.hand!=floorf(e.hand) or e.lane!=floorf(e.lane) or e.hand<0 or e.hand>1 or e.lane<0 or e.lane>3 or e.get("direction") not in dirs:
+						return false
+					if int(e.lane)/2!=int(e.hand):
+						return false
+					return e.type=="slice" or (e.get("end_direction") in dirs and number(e.get("duration")) and e.duration>0)
+			return false
 		"vault":
 			match e.get("type"):
 				"tap","chord","call": return true
@@ -54,11 +66,13 @@ static func validate(data: Dictionary) -> String:
 	for k: String in ["sync_ms","boss_hp","approach","shield","speed","cooldown","dash_beats"]:
 		if not number(data.get(k,1)) or data.get(k,1)<=0:
 			return "Bad "+k
-	if data.mode not in ["arena","brawl","drums","vault"]:
+	if data.mode not in ["arena","brawl","drums","vault","saber"]:
 		return "Unknown mode"
-	if data.mode in ["brawl","vault"] and not data.has("approach"):
+	if data.mode in ["brawl","vault","saber"] and not data.has("approach"):
 		return "Missing approach"
-	if data.mode=="vault":
+	if data.mode=="saber" and data.get("style") not in ["verdict","rotor","street","velvet"]:
+		return "Unknown tunnel style"
+	if data.mode in ["vault","saber"]:
 		var threshold: Variant = data.get("fever_combo",12)
 		if not number(threshold) or threshold<1 or floorf(threshold)!=threshold:
 			return "Invalid fever threshold"
@@ -80,19 +94,27 @@ static func validate(data: Dictionary) -> String:
 				return "Missing "+key
 		if not data.get("boss") is bool or data.shield!=floorf(data.shield):
 			return "Invalid arena settings"
-	if data.mode in ["arena","vault"]:
+	if data.mode in ["arena","vault","saber"]:
 		if not data.get("phases") is Array or data.phases.is_empty():
 			return "Missing phases"
 		var boundary: float = -1
 		for phase: Variant in data.phases:
 			var value: Variant = phase
-			if data.mode=="vault":
+			if data.mode in ["vault","saber"]:
 				if not phase is Dictionary or not phase.get("name") is String or not unit(phase.get("energy")):
 					return "Invalid chapter"
 				value = phase.get("beat")
 			if not number(value) or value<=boundary:
 				return "Invalid phase boundary"
 			boundary = value
+	if data.has("tempo_map"):
+		if not data.tempo_map is Array or data.tempo_map.size()<2:
+			return "Tempo anchors missing"
+		var prior: Vector2 = Vector2(-1,-1)
+		for mark: Variant in data.tempo_map:
+			if not mark is Dictionary or not number(mark.get("beat")) or not number(mark.get("second")) or mark.beat<=prior.x or mark.second<=prior.y:
+				return "Invalid tempo anchor"
+			prior = Vector2(mark.beat,mark.second)
 	var finisher: bool = false
 	var last: float = -1
 	var busy: float = -1
@@ -111,7 +133,7 @@ static func validate(data: Dictionary) -> String:
 			if data.mode!="arena" and last<=busy:
 				return "Overlapping input"
 			busy = last
-			if e.type in ["hold"]:
+			if e.type in ["hold","arc"]:
 				busy += e.duration
 			elif e.type=="double":
 				busy += e.get("spacing",.5)
