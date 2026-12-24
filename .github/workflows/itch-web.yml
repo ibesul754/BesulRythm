@@ -1,0 +1,53 @@
+name: Build itch.io Web
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/itch-web.yml'
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install official Godot 4.7.2 and Web templates
+        run: |
+          $base = 'https://github.com/godotengine/godot/releases/download/4.7.2-stable'
+          function Get-ReleaseFile($suffix, $hash, $file) {
+            curl.exe --fail --location --silent --show-error --retry 3 "$base/Godot_v4.7.2-stable_$suffix" -o $file
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) {
+              throw "Download or checksum failure for $suffix"
+            }
+          }
+          Set-Location $env:RUNNER_TEMP
+          Get-ReleaseFile 'win64.exe.zip' '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953' 'editor.zip'
+          Expand-Archive editor.zip -DestinationPath godot
+          Get-ReleaseFile 'export_templates.tpz' 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011' 'templates.tpz'
+          $target = Join-Path $env:APPDATA 'Godot\export_templates\4.7.2.stable'
+          7z e -tzip -y "-o$target" templates.tpz 'templates/web*.zip' 'templates/version.txt'
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path "$target\web*release.zip")) { throw 'Missing Web release template' }
+      - name: Export Web
+        run: |
+          $editor = Join-Path $env:RUNNER_TEMP 'godot\Godot_v4.7.2-stable_win64_console.exe'
+          New-Item -ItemType Directory -Force build/web | Out-Null
+          & $editor --headless --path . --editor --import
+          if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
+          & $editor --headless --path . --export-release 'itch.io Web' build/web/index.html
+          if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
+          foreach ($part in 'index.html','index.js','index.wasm','index.pck') {
+            if (!(Test-Path "build/web/$part")) { throw "Missing $part" }
+          }
+          Compress-Archive -Path build/web/* -DestinationPath BesulRythm-itch.zip -Force
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: BesulRythm-itch
+          path: BesulRythm-itch.zip
+          if-no-files-found: error
