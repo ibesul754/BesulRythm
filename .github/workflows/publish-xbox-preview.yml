@@ -1,0 +1,29 @@
+name: Publish signed BesulRythm Update 5
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-xbox-preview.yml']
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Promote the verified Xbox package without rebuilding or changing its key
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/artifacts/17758533964/zip" > BesulRythm-Xbox.zip
+          echo 'fdc5496898ad0820c6d7b3c4c9651dbc73457b2556c355eaf463a5ce567b6fdd  BesulRythm-Xbox.zip' | sha256sum --check
+          unzip -tq BesulRythm-Xbox.zip
+          gh release create xbox-update-5 BesulRythm-Xbox.zip --repo "$REPO" --target 9d20cf88bee7e7714e921c3bac86e0d25315ab8d --prerelease \
+            --title "BesulRythm — Update 5 · Xbox 1.5" \
+            --notes "25 stages across five modes, Saber Slash, English and Arabic, Full and Short edits. The new app has a separate save. Keep the old game installed to preserve its scores. Download BesulRythm-Xbox.zip and extract it on your phone. Use Xbox Device Portal to install BesulRythm.appx with the included x64 dependencies. See INSTALL.txt in the ZIP for details. This is a self-signed development build. Windows packaging passed. Physical Xbox testing is pending."
